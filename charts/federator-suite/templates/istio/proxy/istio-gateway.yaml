@@ -1,0 +1,22 @@
+{{- if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.proxy) }}
+---
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: {{ include "istio.name" . }}-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "federator-suite.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: {{ default "istio-ingress-passthrough" .Values.serviceMesh.istio.proxySettings.selectorApp }}
+  servers:
+    - hosts:
+        - {{ .Values.serviceMesh.istio.proxySettings.hostName }}
+      port:
+        name: tls-passthrough
+        number: 443
+        protocol: TLS
+      tls:
+        mode: PASSTHROUGH
+{{- end }}

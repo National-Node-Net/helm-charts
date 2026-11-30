@@ -3,32 +3,37 @@
 
 serviceMesh:
   istio:
+    proxy: false
+    ambient: false
     enabled: false  # Single switch for Istio mode
-    
+    peerAuthenticationMode: STRICT  # or PERMISSIVE
+    proxySettings:
+      selectorApp: istio-ingress-passthrough
+      hostName: ia-federator-dummy.local
+    ambientSettings: # ignore when ambient false ( the default )
+      hostName: ia-federator-dummy.local
+      gatewayClassName: istio # defaults to "istio" if not specified
+      
     # Gateway configuration
     gateway:
       name: ia-federator-ingress-gateway
       selector:
         app: istio-ingress-passthrough
       hosts:
-        - "ia-federator-{{ .Values.global.orgName }}.local"
+        - "ia-federator-dummy.local"
     
     # VirtualService configuration
     virtualService:
       name: federator-vs
       hosts:
-        - "ia-federator-{{ .Values.global.orgName }}.local"
+        - "ia-federator-dummy.local"
       gatewayRefs:
         - ia-federator-ingress-gateway
     
     # DestinationRule configuration
     destinationRule:
       name: federator-server-dr
-    
-    # PeerAuthentication
-    peerAuthentication:
-      mode: STRICT  # or PERMISSIVE
-    
+      
     # AuthorizationPolicy
     authorizationPolicy:
       denyByDefault: false

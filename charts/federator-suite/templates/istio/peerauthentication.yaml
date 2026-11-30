@@ -9,7 +9,7 @@ metadata:
     {{- include "federator-suite.labels" . | nindent 4 }}
 spec:
   mtls:
-    mode: {{ .Values.serviceMesh.istio.peerAuthentication.mode | default "STRICT" | upper }}
+    mode: {{ .Values.serviceMesh.istio.peerAuthenticationMode| default "STRICT" | upper }}
 
 {{- if not .Values.kafka.external }}
 ---

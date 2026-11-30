@@ -1,0 +1,25 @@
+{{- if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.proxy) }}
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ include "istio.name" . }}-vs
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "federator-suite.labels" . | nindent 4 }}
+spec:
+  hosts:
+    - {{ .Values.serviceMesh.istio.proxySettings.hostName }}
+  gateways:
+    - {{ include "istio.name" . }}-gateway
+  tls:
+    - match:
+      - port: 443
+        sniHosts:
+         - {{ .Values.serviceMesh.istio.proxySettings.hostName }}
+      route:
+        - destination:
+            host: {{ include "server.name" . }}.{{ .Release.Namespace }}.svc.cluster.local
+            port:
+              number: {{ .Values.federatorServer.service.port | default 8080 }}
+{{- end }}

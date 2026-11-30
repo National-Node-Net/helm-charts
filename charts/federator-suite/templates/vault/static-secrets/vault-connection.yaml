@@ -5,5 +5,5 @@ metadata:
   name: federator-suite-vault-internal
   namespace: {{ .Release.Namespace }}
 spec:
-  address: {{ printf "http://%s-vault.%s.svc.cluster.local:8200" .Release.Name .Release.Namespace | quote }}
+  address: {{ printf "http://%s-vault-active.%s.svc.cluster.local:8200" .Release.Name .Release.Namespace | quote }}
 {{- end }}
