@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "Usage: $0 --context CONTEXT --release RELEASE [--namespace NAMESPACE]"
+}
+
+context=""
+release=""
+namespace=""
+
+while (($#)); do
+  case "$1" in
+    --context) context="$2"; shift 2 ;;
+    --release) release="$2"; shift 2 ;;
+    --namespace) namespace="$2"; shift 2 ;;
+    --help|-h) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+
+[[ -n "$context" && -n "$release" ]] || { usage >&2; exit 2; }
+command -v yq >/dev/null || { echo "yq is required" >&2; exit 1; }
+
+chart="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../charts/federator-suite" && pwd)"
+cd_root="${CD_ROOT:-/home/stevec/ndt/ndtp-application-continuous-delivery}"
+org_values="$cd_root/applications/environments/$context/$release/values/values.yaml"
+
+[[ -f "$org_values" ]] || { echo "values file not found: $org_values" >&2; exit 1; }
+
+helm_args=(--kube-context "$context")
+if [[ -z "$namespace" ]]; then
+  namespace="$(helm list "${helm_args[@]}" -A -o json \
+    | jq -r --arg release "$release" '.[] | select(.name == $release) | .namespace' \
+    | sed -n '1p')"
+fi
+[[ -n "$namespace" ]] || { echo "release namespace not found" >&2; exit 1; }
+
+storage_namespace="$(kubectl --context "$context" -n flux-system get helmrelease "$release" \
+  -o jsonpath='{.status.storageNamespace}' 2>/dev/null || true)"
+storage_namespace="${storage_namespace:-$namespace}"
+
+revision="$(helm history "$release" "${helm_args[@]}" -n "$storage_namespace" -o json \
+  | jq -r '[.[] | select(.status == "deployed")] | max_by(.revision).revision // empty')"
+[[ -n "$revision" ]] || { echo "no deployed revision found" >&2; exit 1; }
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# Reproduce CI packaging: merge component defaults into the chart before packaging.
+cp -a "$chart" "$tmp/chart"
+yq eval-all '. as $item ireduce ({}; . * $item )' \
+  "$chart/values/common-values.yaml" \
+  "$chart/values/kafka.yaml" \
+  "$chart/values/valkey.yaml" \
+  "$chart/values/vault.yaml" \
+  "$chart/values/certificate-manager.yaml" \
+  "$chart/values/opa.yaml" \
+  "$chart/values/federator.yaml" \
+  "$chart/values/istio.yaml" \
+  >"$tmp/chart/values.yaml"
+helm dependency build "$tmp/chart" >/dev/null
+helm package "$tmp/chart" --destination "$tmp" >/dev/null
+package="$(find "$tmp" -maxdepth 1 -name 'federator-suite-*.tgz' -print -quit)"
+
+helm get manifest "$release" "${helm_args[@]}" -n "$storage_namespace" \
+  --revision "$revision" >"$tmp/cluster.templates"
+helm template "$release" "$package" "${helm_args[@]}" -n "$namespace" --no-hooks \
+  -f "$org_values" >"$tmp/org.templates"
+
+clean_templates() {
+  sed '/^# Source:/d' "$1" | yq eval-all -o=yaml '
+    [.] |
+    map(
+      (.. | select(has("labels")) | .labels) |= with_entries(select(.key | test("(^|\\.)helm|^app\\.kubernetes\\.") | not)) |
+      (.. | select(has("annotations")) | .annotations) |= with_entries(select(.key | test("(^|\\.)helm|^app\\.kubernetes\\.") | not)) |
+      ... comments="" |
+      sort_keys(..)
+    ) |
+    sort_by((.kind // "") + "|" + (.metadata.namespace // "") + "|" + (.metadata.name // "")) |
+    .[]
+  ' - |
+    sed -E '/^[[:space:]]+(labels|annotations): \{\}$/d' >"$2"
+}
+
+clean_templates "$tmp/cluster.templates" cluster.templates
+clean_templates "$tmp/org.templates" org.templates
+
+echo "Wrote cluster.templates from $release revision $revision"
+echo "Wrote org.templates from $org_values"

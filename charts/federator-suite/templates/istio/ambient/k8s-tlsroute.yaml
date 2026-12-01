@@ -1,0 +1,19 @@
+{{- if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.ambient) }}
+
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: {{ include "istio.name" . }}-server
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: {{ include "istio.name" . }}-gateway
+      namespace: istio-ingress
+      sectionName: {{ include "istio.name" . }}-tls
+  hostnames:
+    - {{ .Values.serviceMesh.istio.ambientSettings.hostName }}
+  rules:
+    - backendRefs:
+        - name: {{ include "server.name" . }}.{{ .Release.Namespace }}.svc.cluster.local
+          port: {{ .Values.federatorServer.config.serverPort | default 8080 }}
+{{- end }}

@@ -1,0 +1,25 @@
+{{- if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.ambient) }}
+
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ include "istio.name" . }}-gateway
+  namespace: istio-ingress
+  labels:
+    {{- include "federator-suite.labels" . | nindent 4 }} 
+spec:
+  gatewayClassName: {{ default "istio" .Values.serviceMesh.istio.ambientSettings.gatewayClassName }}
+  listeners:
+    - name: {{ include "istio.name" . }}-tls
+      protocol: TLS
+      port: 443
+      hostname: {{ .Values.serviceMesh.istio.ambientSettings.hostName }}
+      tls:
+        mode: Passthrough
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+{{- end }}

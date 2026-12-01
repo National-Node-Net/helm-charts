@@ -34,9 +34,16 @@ spec:
     template:
       pod:
         metadata:
-          # Strimzi applies pod-template labels to the generated broker pods.
+          # the entity-operator & kafka must also stay outside the Istio mesh ( allow for poxy and ambient modes)
+          # the comms between the broker pods and the Entity Operator should not go through the Istio mesh.
+          # they use there own mtls for secure communication so no need and its not suppored in the Istio mesh.          
           labels:
+            {{ if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.proxy) }}
             sidecar.istio.io/inject: "false"
+            {{ end }}
+            {{ if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.ambient) }}
+            istio.io/dataplane-mode: "none"
+            {{ end }}
     listeners:
       - name: plain
         port: 9092
@@ -64,9 +71,16 @@ spec:
     template:
       pod:
         metadata:
-          # The Entity Operator must also stay outside the Istio mesh.
+          # the entity-operator & kafka must also stay outside the Istio mesh ( allow for poxy and ambient modes)
+          # the comms between the broker pods and the Entity Operator should not go through the Istio mesh.
+          # they use there own mtls for secure communication so no need and its not suppored in the Istio mesh.          
           labels:
+            {{ if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.proxy) }}
             sidecar.istio.io/inject: "false"
+            {{ end }}
+            {{ if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.ambient) }}
+            istio.io/dataplane-mode: "none"
+            {{ end }}
     userOperator: {}
 ---
 apiVersion: kafka.strimzi.io/v1

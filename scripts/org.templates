@@ -1,0 +1,1923 @@
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-cross-namespace-to-federator-server
+  namespace: n3-node-bcc
+spec:
+  rules:
+    - from:
+        - source:
+            namespaces:
+              - n3-node-bcc
+              - ia-federation
+              - ia-federation-org2
+              - istio-ingress
+              - ia-management-node
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: federator-server
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-ingress-to-federation-server
+  namespace: n3-node-bcc
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/istio-ingress/sa/istio-ingress
+      to:
+        - operation:
+            methods:
+              - "*"
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: federator-server
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: n3-node-bcc-vault-server-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: n3-node-bcc-vault
+    namespace: n3-node-bcc
+apiVersion: v1
+data:
+  CERT_DEST_KEYSTORE_ALIAS: "federator"
+  CERT_DEST_KEYSTORE_FILE: "keystore.p12"
+  CERT_DEST_PATH: "/certs"
+  CERT_DEST_TRUSTSTORE_FILE: "truststore.p12"
+  CERT_DEST_VAULT_KEYSTORE_ALIAS: "federator"
+  CERT_DEST_VAULT_KEYSTORE_FILE: "keystore.p12"
+  CERT_DEST_VAULT_PATH: "node-net/output"
+  CERT_DEST_VAULT_TRUSTSTORE_FILE: "truststore.p12"
+  CERT_RENEWAL_RATE: "3600000"
+  CERT_RENEWAL_THRESHOLD: "100"
+  CERT_SUBJECT_ALT_NAMES: "ia-federator-bcc-aws.dev.ndtp.co.uk"
+  CERT_SUBJECT_CN: "ia-federator-bcc-aws.dev.ndtp.co.uk"
+  CERT_SUBJECT_COUNTRY: "GB"
+  CERT_SUBJECT_ORG: "bcc"
+  LOGGING_LEVEL_ROOT: "INFO"
+  MANAGEMENT_NODE_BASE_URL: "https://ia-management-node.dev.ndtp.co.uk"
+  MANAGEMENT_NODE_REQUEST_TIMEOUT: "60"
+  MTLS_KEYSTORE_PATH: "/certs/keystore.p12"
+  MTLS_TRUSTSTORE_PATH: "/certs/truststore.p12"
+  OAUTH2_CLIENT_ID: "FEDERATOR_BCC"
+  OAUTH2_ENABLED: "true"
+  OAUTH2_TOKEN_URI: "https://ia-idp.dev.ndtp.co.uk/realms/mng-node/protocol/openid-connect/token"
+  SPRING_MAIN_WEB_APPLICATION_TYPE: "none"
+  VAULT_ADDR: "http://n3-node-bcc-vault-active.n3-node-bcc.svc.cluster.local:8200"
+  VAULT_AUTHENTICATION: "KUBERNETES"
+  VAULT_AUTH_ROLE: "certificate-manager-role"
+  VAULT_KV_PATH: "secret"
+  VAULT_SECRET_PATH: "node-net/client"
+  VAULT_URI: "http://n3-node-bcc-vault-active.n3-node-bcc.svc.cluster.local:8200"
+kind: ConfigMap
+metadata:
+  name: n3-node-bcc-federator-certificate-manager-config
+  namespace: n3-node-bcc
+apiVersion: v1
+data:
+  client.properties: "# Identity Provider (IDP) Configuration\nidp.client.id=FEDERATOR_BCC\nidp.jwks.url=https://ia-idp.dev.ndtp.co.uk/realms/mng-node/protocol/openid-connect/certs\nidp.token.url=https://ia-idp.dev.ndtp.co.uk/realms/mng-node/protocol/openid-connect/token\n\n# Certificate-manager-issued identity for both Keycloak and Management Node mTLS.\nidp.keystore.path=/secrets/federator-runtime-certificates/keystore.p12\nidp.truststore.path=/secrets/federator-runtime-certificates/truststore.p12\nidp.mtls.enabled=true\nidp.keystore.password=${RUNTIME_KEYSTORE_PASSWORD}\nidp.truststore.password=${RUNTIME_TRUSTSTORE_PASSWORD}\n\n# Kafka Configuration (Sender)\nkafka.additional.allow.auto.create.topics=false\nkafka.consumerGroup=ndtp.dbt.gov.uk.bcc\nkafka.sender.defaultKeySerializerClass=org.apache.kafka.common.serialization.BytesSerializer\nkafka.sender.defaultValueSerializerClass=org.apache.kafka.common.serialization.BytesSerializer\nkafka.topic.prefix=DeprecatedBCC\n\n\n# Internal Kafka Bootstrap Servers\nkafka.bootstrapServers=n3-node-bcc-kafka-kafka-bootstrap.n3-node-bcc.svc.cluster.local:9092\nkafka.additional.sasl.jaas.config=${KAFKA_SASL_JAAS_CONFIG}\nkafka.additional.security.protocol=SASL_PLAINTEXT\nkafka.additional.sasl.mechanism=SCRAM-SHA-512  \n\n\n# Internal Redis/Valkey Configuration\nredis.host=n3-node-bcc-valkey\nredis.port=6379\nredis.tls.enabled=false\nredis.prefix=federator-client-bcc\nredis.username=${VALKEY_USERNAME}\nredis.password=${VALKEY_PASSWORD}\nredis.aes.key=\n\n# JobRunr Configuration\norg.jobrunr.jobs.default-allow-concurrent-execution=false\njobs.dashboard.port=8085\njobs.dashboard.enabled=true\n\n# Management Node\nmanagement.node.cache.ttl.seconds=60\nmanagement.node.request.timeout=60\nmanagement.node.base.url=https://ia-management-node.dev.ndtp.co.uk:443\n\n# Client TLS Configuration\nclient.mtlsEnabled=true\nclient.tlsEnabled=true\nclient.p12FilePath=/secrets/federator-runtime-certificates/keystore.p12\nclient.p12Password=${RUNTIME_KEYSTORE_PASSWORD}\nclient.truststoreFilePath=/secrets/federator-runtime-certificates/truststore.p12\nclient.truststorePassword=${RUNTIME_TRUSTSTORE_PASSWORD}\n\n# File Storage Configuration\nclient.files.storage.provider=S3\n# AWS S3 Configuration - using authentication irsa\n\nfiles.s3.bucket=537124944113-federator-bcc-consumer\naws.s3.region=eu-west-2"
+kind: ConfigMap
+metadata:
+  labels:
+    app: federator-client
+  name: n3-node-bcc-federator-client-properties
+  namespace: n3-node-bcc
+apiVersion: v1
+data:
+  server.properties: "# Identity Provider (IDP) Configuration\nidp.client.id=FEDERATOR_BCC\nidp.jwks.url=https://ia-idp.dev.ndtp.co.uk/realms/mng-node/protocol/openid-connect/certs\nidp.token.url=https://ia-idp.dev.ndtp.co.uk/realms/mng-node/protocol/openid-connect/token\n\n# Certificate-manager-issued identity for both Keycloak and Management Node mTLS.\nidp.keystore.path=/secrets/federator-runtime-certificates/keystore.p12\nidp.truststore.path=/secrets/federator-runtime-certificates/truststore.p12\nidp.mtls.enabled=true\nidp.keystore.password=${RUNTIME_KEYSTORE_PASSWORD}\nidp.truststore.password=${RUNTIME_TRUSTSTORE_PASSWORD}\n\n# Shared Headers\nshared.headers=Security-Label^Content-Type\nfilter.shareAll=false\n\n# Client Name\nclient.name=ndtp.dbt.gov.uk.bcc\n\n# Kafka Configuration (Consumer)\nkafka.additional.allow.auto.create.topics=true\nkafka.consumerGroup=server.consumer\nkafka.defaultKeyDeserializerClass=org.apache.kafka.common.serialization.StringDeserializer\nkafka.defaultValueDeserializerClass=uk.gov.dbt.ndtp.federator.access.AccessMessageDeserializer\nkafka.pollDuration=PT10S\nkafka.pollRecords=100\n\n\n# Internal Kafka Bootstrap Servers\nkafka.bootstrapServers=n3-node-bcc-kafka-kafka-bootstrap.n3-node-bcc.svc.cluster.local:9092\nkafka.additional.sasl.jaas.config=${KAFKA_SASL_JAAS_CONFIG}\nkafka.additional.security.protocol=SASL_PLAINTEXT\nkafka.additional.sasl.mechanism=SCRAM-SHA-512 \n\n\n# Internal Redis/Valkey Configuration\nredis.host=n3-node-bcc-valkey\nredis.port=6379\nredis.tls.enabled=false\nredis.prefix=federator-server-bcc\nredis.username=${VALKEY_USERNAME}\nredis.password=${VALKEY_PASSWORD}\nredis.aes.key=\n\n# Server Configuration\nserver.port=8080\nserver.keepAliveTime=10\n\n# Server mTLS Configuration\nserver.mtlsEnabled=true\nserver.truststoreFilePath=/secrets/federator-runtime-certificates/truststore.p12\nserver.truststorePassword=${RUNTIME_TRUSTSTORE_PASSWORD}\nserver.p12FilePath=/secrets/federator-runtime-certificates/keystore.p12\nserver.p12Password=${RUNTIME_KEYSTORE_PASSWORD}\n\n\n# Policy decisions are evaluated by this release's namespace-local OPA.\npolicy.enforcement.enabled=true\nopa.url=http://n3-node-bcc-opa.n3-node-bcc.svc.cluster.local:8181\nopa.decision-path=/v1/data/producer/decision\nopa.connect-timeout=5\nopa.read-timeout=5\n\n# JobRunr Configuration\norg.jobrunr.jobs.default-allow-concurrent-execution=false\njobs.dashboard.port=8085\njobs.dashboard.enabled=true\n\n# Management Node\nmanagement.node.cache.ttl.seconds=60\nmanagement.node.request.timeout=60\nmanagement.node.base.url=https://ia-management-node.dev.ndtp.co.uk:443\n\n# File Storage Configuration\nfile.stream.chunk.size=1000\nclient.files.storage.provider=S3\n# AWS S3 Configuration - using authentication irsa\n\nfiles.s3.bucket=537124944113-federator-bcc-consumer\naws.s3.region=eu-west-2"
+kind: ConfigMap
+metadata:
+  labels:
+    app: federator-server
+  name: n3-node-bcc-federator-server-properties
+  namespace: n3-node-bcc
+apiVersion: v1
+data:
+  config.yaml: |
+    bundles:
+      federator-1:
+        resource: federator-bundle.tar.gz
+        service: s3
+    services:
+      s3:
+        credentials:
+          s3_signing:
+            metadata_credentials:
+              aws_region: eu-west-2
+        url: https://537124944113-dev-opa.s3.eu-west-2.amazonaws.com
+kind: ConfigMap
+metadata:
+  name: n3-node-bcc-opa-policies
+  namespace: n3-node-bcc
+apiVersion: v1
+data:
+  extraconfig-from-values.hcl: |-
+    ui = true
+
+    listener "tcp" {
+      tls_disable = 1
+      address     = "[::]:8200"
+      cluster_address = "[::]:8201"
+    }
+
+    storage "raft" {
+      path = "/vault/data"
+    }
+
+    seal "awskms" {
+      region     = "eu-west-2"
+      kms_key_id = "a95fad0c-6728-43ad-a0f5-a6076ca21acb"
+    }
+
+    service_registration "kubernetes" {}
+
+    disable_mlock = true
+kind: ConfigMap
+metadata:
+  name: n3-node-bcc-vault-config
+  namespace: n3-node-bcc
+apiVersion: v1
+data:
+  AWS_REGION: "eu-west-2"
+  CERT_MANAGER_TOKEN_SECRET: "n3-node-bcc-federator-certificate-manager-vault-token"
+  CLOUD_PROVIDER: "aws"
+  LOG_LEVEL: "INFO"
+  NAMESPACE: "n3-node-bcc"
+  SECRETS_MANAGER_SECRET_NAME: "federator-suite-bcc-vault-secrets"
+  VAULT_ADDR: "http://localhost:8200"
+  VAULT_AUTO_UNSEAL: "true"
+  VAULT_CONFIGS_PATH: "/policys"
+  VAULT_KEY_SHARES: "5"
+  VAULT_KEY_THRESHOLD: "3"
+  VAULT_REPLICAS: "3"
+kind: ConfigMap
+metadata:
+  name: vault-init-config
+  namespace: n3-node-bcc
+apiVersion: v1
+data:
+  certificate-manager-policy.hcl: |
+    path "secret/data/certificate-manager/*" {
+      capabilities = ["create", "update", "read", "list"]
+    }
+
+    path "secret/metadata/certificate-manager/*" {
+      capabilities = ["list", "read"]
+    }
+
+    path "secret/delete/certificate-manager/*" {
+      capabilities = ["update"]
+    }
+
+    path "secret/undelete/certificate-manager/*" {
+      capabilities = ["update"]
+    }
+
+    path "node-net/data/*" {
+      capabilities = ["create", "update", "read", "list", "delete"]
+    }
+
+    # The bootstrap passwords are stored as child secrets under node-net/client.
+    path "node-net/data/client/*" {
+      capabilities = ["create", "update", "read", "list", "delete"]
+    }
+
+    path "node-net/metadata/*" {
+      capabilities = ["list", "read", "delete"]
+    }
+
+    path "node-net/metadata/client/*" {
+      capabilities = ["list", "read", "delete"]
+    }
+
+    path "node-net/delete/*" {
+      capabilities = ["update"]
+    }
+
+    path "node-net/undelete/*" {
+      capabilities = ["update"]
+    }
+
+    path "sys/mounts" {
+      capabilities = ["read"]
+    }
+
+    path "sys/mounts/*" {
+      capabilities = ["read"]
+    }
+  certificate-manager-role.json: |
+    {
+      "bound_service_account_names": ["n3-node-bcc-federator-certificate-manager"],
+      "bound_service_account_namespaces": ["n3-node-bcc"],
+      "policies": ["certificate-manager-policy"],
+      "ttl": "1h"
+    }
+  client-server-vault-reader-policy.hcl: |
+    path "secret/data/apps/client-server" {
+      capabilities = ["read"]
+    }
+
+    # Generated federator certificate bundle maintained by certificate-manager.
+    # node-net is a KV v2 mount, not a folder under the secret mount.
+    path "node-net/data/client" {
+      capabilities = ["read"]
+    }
+
+    path "node-net/data/client/*" {
+      capabilities = ["read"]
+    }
+
+    path "secret/data/apps/valkey" {
+      capabilities = ["read"]
+    }
+
+    path "secret/metadata/apps/client-server" {
+      capabilities = ["read", "list"]
+    }
+
+    path "node-net/metadata/client" {
+      capabilities = ["read", "list"]
+    }
+
+    path "node-net/metadata/client/*" {
+      capabilities = ["read", "list"]
+    }
+
+    path "secret/data/apps/initial-bootstrap" {
+      capabilities = ["read"]
+    }
+  client-server-vault-reader-role.json: |
+    {
+      "bound_service_account_names": ["federator-suite-vault-internal"],
+      "bound_service_account_namespaces": ["n3-node-bcc"],
+      "policies": ["client-server-vault-reader-policy"],
+      "ttl": "1h"
+    }
+  valkey-password-policy-passwordrule.hcl: |
+    length = 32
+    rule "charset" {
+      charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    }
+kind: ConfigMap
+metadata:
+  name: vault-init-policys
+  namespace: n3-node-bcc
+apiVersion: v1
+data:
+  init.sh: |-
+    #!/bin/sh
+    set -eu
+
+    # Default config paths
+    VALKEY_CONFIG=${VALKEY_CONFIG_PATH:-/data/conf/valkey.conf}
+
+    LOGFILE="/data/init.log"
+    DATA_DIR="/data/conf"
+
+    # Logging function (outputs to stderr and file)
+    log() {
+      echo "$(date) $1" | tee -a "$LOGFILE" >&2
+    }
+    # Function to get password for a user
+    # Usage: get_user_password <username> [password_key]
+    # Returns: password via stdout, exits with error if not found
+    get_user_password() {
+      username="$1"
+      password_key="${2:-$username}"
+      password=""
+      # Try to get password from existing secret first (priority)
+      if [ -f "/valkey-users-secret/$password_key" ]; then
+        password=$(cat "/valkey-users-secret/$password_key")
+        log "Using password from existing secret for user $username"
+      elif [ -f "/valkey-auth-secret/${username}-password" ]; then
+        # Fallback to inline password
+        password=$(cat "/valkey-auth-secret/${username}-password")
+        log "Using inline password for user $username"
+      else
+        log "ERROR: No password found for user $username"
+        return 1
+      fi
+
+      echo "$password"
+    }
+
+    # Clean old log if requested
+    if [ "${KEEP_OLD_LOGS:-false}" != "true" ]; then
+      rm -f "$LOGFILE"
+    fi
+
+    if [ -f "$LOGFILE" ]; then
+      log "Detected restart of this instance ($HOSTNAME)"
+    fi
+
+    log "Creating configuration in $DATA_DIR..."
+    mkdir -p "$DATA_DIR"
+    rm -f "$VALKEY_CONFIG"
+
+
+    # Base valkey.conf
+    log "Generating base valkey.conf"
+    {
+      echo "port 6379"
+      echo "protected-mode no"
+      echo "bind * -::*"
+      echo "dir /data"
+    } >>"$VALKEY_CONFIG"
+    # Create secure directory for ACL file
+    log "Creating /etc/valkey directory for ACL file"
+    mkdir -p /etc/valkey
+
+    # Set aclfile path in valkey.conf
+    echo "aclfile /etc/valkey/users.acl" >>"$VALKEY_CONFIG"
+
+    # Remove or reset existing ACL file if present (it may be read-only from previous run)
+    log "Preparing ACL file at /etc/valkey/users.acl"
+    if [ -f /etc/valkey/users.acl ]; then
+      log "Removing existing read-only users.acl file"
+      chmod 0600 /etc/valkey/users.acl
+      rm -f /etc/valkey/users.acl
+    fi
+
+    # Create ACL file with secure permissions
+    touch /etc/valkey/users.acl
+    chmod 0600 /etc/valkey/users.acl
+    # Generate ACL entries for each user
+    log "Generating ACL entries for users"
+
+    # User: default
+    PASSWORD=$(get_user_password "default" "valkey_password") || exit 1
+
+    # Hash the password and write ACL entry
+    PASSHASH=$(echo -n "$PASSWORD" | sha256sum | cut -f 1 -d " ")
+    echo "user default on #$PASSHASH ~* &* +@all" >> /etc/valkey/users.acl
+
+    # Set final permissions
+    chmod 0400 /etc/valkey/users.acl
+    log "ACL file created with 0400 permissions"
+    # Replica mode configuration
+    log "Configuring replication mode"
+
+    # Use POD_INDEX from Kubernetes metadata
+    POD_INDEX=${POD_INDEX:-0}
+    IS_MASTER=false
+
+    # Check if this is pod-0 (master)
+    if [ "$POD_INDEX" = "0" ]; then
+      IS_MASTER=true
+      log "This pod (index $POD_INDEX) is configured as MASTER"
+    else
+      log "This pod (index $POD_INDEX) is configured as REPLICA"
+    fi
+
+    # Configure replica settings
+    if [ "$IS_MASTER" = "false" ]; then
+      MASTER_HOST="n3-node-bcc-valkey-0.n3-node-bcc-valkey-headless.n3-node-bcc.svc.cluster.local"
+      MASTER_PORT="6379"
+
+      log "Configuring replica to follow master at $MASTER_HOST:$MASTER_PORT"
+
+      {
+        echo ""
+        echo "# Replica Configuration"
+        echo "replicaof $MASTER_HOST $MASTER_PORT"
+        echo "replica-announce-ip n3-node-bcc-valkey-$POD_INDEX.n3-node-bcc-valkey-headless.n3-node-bcc.svc.cluster.local"
+        echo ""
+        echo "# Master authentication"
+      } >>"$VALKEY_CONFIG"
+      # Get the password for the replication user
+      REPL_PASSWORD=$(get_user_password "default" "valkey_password") || exit 1
+
+      # Write masterauth configuration
+      echo "masterauth $REPL_PASSWORD" >>"$VALKEY_CONFIG"
+      echo "masteruser default" >>"$VALKEY_CONFIG"
+      log "Configured masterauth with user default"
+    fi
+    # Write safety - require minimum healthy replicas
+    {
+      echo ""
+      echo "# Minimum replicas for write operations"
+      echo "min-replicas-to-write 1"
+      echo "min-replicas-max-lag 10"
+    } >>"$VALKEY_CONFIG"
+    log "Configured write safety: require 1 replicas with max 10s lag"
+
+    # Append extra configs if present
+    if [ -f /usr/local/etc/valkey/valkey.conf ]; then
+      log "Appending /usr/local/etc/valkey/valkey.conf"
+      cat /usr/local/etc/valkey/valkey.conf >>"$VALKEY_CONFIG"
+    fi
+    if [ -d /extravalkeyconfigs ]; then
+      log "Appending files in /extravalkeyconfigs/"
+      cat /extravalkeyconfigs/* >>"$VALKEY_CONFIG"
+    fi
+kind: ConfigMap
+metadata:
+  name: n3-node-bcc-valkey-init-scripts
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: federator-certificate-manager
+  name: n3-node-bcc-federator-certificate-manager
+  namespace: n3-node-bcc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: federator-certificate-manager
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: federator-suite
+  template:
+    metadata:
+      annotations:
+        checksum/config: 3a0a92efffd5af53f9c38519e7bd87b886a6e192052397394c9373411ad9b4b3
+        sidecar.istio.io/inject: "true"
+      labels:
+        app: federator-certificate-manager
+    spec:
+      containers:
+        - env:
+            - name: MTLS_KEYSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: keystore_password
+                  name: certificate-manager-keystore-password
+            - name: MTLS_TRUSTSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: truststore_password
+                  name: certificate-manager-truststore-password
+            - name: MTLS_KEYSTORE_TYPE
+              value: PKCS12
+          envFrom:
+            - configMapRef:
+                name: n3-node-bcc-federator-certificate-manager-config
+          image: "537124944113.dkr.ecr.eu-west-2.amazonaws.com/ndtp/ia-federator-certificate-manager:0.90.0-20261127102157"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - pgrep -f 'app.jar' > /dev/null
+            failureThreshold: 3
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+          name: certificate-manager
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - pgrep -f 'app.jar' > /dev/null
+            failureThreshold: 3
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: false
+          volumeMounts:
+            - mountPath: /certs
+              name: cert-storage
+      restartPolicy: Always
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+      serviceAccountName: n3-node-bcc-federator-certificate-manager
+      volumes:
+        - emptyDir: {}
+          name: cert-storage
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: federator-client
+  name: n3-node-bcc-federator-client
+  namespace: n3-node-bcc
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: federator-suite
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        checksum/config: 5df5b2c444c215d6921ae8ec359fa66bee8847eb94ce22d9da85572bbe36fc22
+        sidecar.istio.io/inject: "true"
+      labels:
+        app: federator-client
+    spec:
+      containers:
+        - env:
+            - name: FEDERATOR_CLIENT_PROPERTIES
+              value: /config/client.properties
+            - name: RUNTIME_KEYSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: keystore.password
+                  name: federator-runtime-certificates
+            - name: RUNTIME_TRUSTSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: truststore.password
+                  name: federator-runtime-certificates
+            - name: KAFKA_SASL_JAAS_CONFIG
+              valueFrom:
+                secretKeyRef:
+                  key: sasl.jaas.config
+                  name: kafka-user
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: valkey_password
+                  name: valkey-secrets
+            - name: VALKEY_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  key: valkey_username
+                  name: valkey-secrets
+          image: "537124944113.dkr.ecr.eu-west-2.amazonaws.com/ndtp/ia-federator-client:1.2.0-20261127114310"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /
+              port: jobs-dashboard
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+          name: federator-client
+          ports:
+            - containerPort: 8081
+              name: http
+              protocol: TCP
+            - containerPort: 8085
+              name: jobs-dashboard
+              protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /
+              port: jobs-dashboard
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 250m
+              memory: 512Mi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsGroup: 10101
+            runAsNonRoot: true
+            runAsUser: 10101
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /config
+              name: config-volume
+            - mountPath: /config-templates/client.properties
+              name: client-properties-volume
+              readOnly: true
+              subPath: client.properties
+            - mountPath: /secrets/federator-runtime-certificates
+              name: runtime-certificates
+              readOnly: true
+      restartPolicy: Always
+      securityContext:
+        fsGroup: 10101
+        runAsGroup: 10101
+        runAsNonRoot: true
+        runAsUser: 10101
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: n3-node-bcc-federator-client
+      volumes:
+        - emptyDir: {}
+          name: config-volume
+        - configMap:
+            name: n3-node-bcc-federator-client-properties
+          name: client-properties-volume
+        - name: runtime-certificates
+          secret:
+            secretName: federator-runtime-certificates
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: federator-server
+  name: n3-node-bcc-federator-server
+  namespace: n3-node-bcc
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: federator-suite
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        checksum/config: 9778427e4b7196197312e5135be8ce204236b765b0e78ddda4f584472505db77
+        sidecar.istio.io/inject: "true"
+      labels:
+        app: federator-server
+    spec:
+      containers:
+        - env:
+            - name: FEDERATOR_SERVER_PROPERTIES
+              value: /config/server.properties
+            - name: RUNTIME_KEYSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: keystore.password
+                  name: federator-runtime-certificates
+            - name: RUNTIME_TRUSTSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: truststore.password
+                  name: federator-runtime-certificates
+            - name: KAFKA_SASL_JAAS_CONFIG
+              valueFrom:
+                secretKeyRef:
+                  key: sasl.jaas.config
+                  name: kafka-user
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: valkey_password
+                  name: valkey-secrets
+            - name: VALKEY_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  key: valkey_username
+                  name: valkey-secrets
+          image: "537124944113.dkr.ecr.eu-west-2.amazonaws.com/ndtp/ia-federator-server:1.2.0-20261127114310"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            tcpSocket:
+              port: http
+            timeoutSeconds: 5
+          name: federator-server
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+            - containerPort: 8085
+              name: jobs-dashboard
+              protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            tcpSocket:
+              port: http
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 512m
+              memory: 1Gi
+            requests:
+              cpu: 512m
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsGroup: 10101
+            runAsNonRoot: true
+            runAsUser: 10101
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - mountPath: /config
+              name: config-volume
+            - mountPath: /config-templates/server.properties
+              name: server-properties-volume
+              readOnly: true
+              subPath: server.properties
+            - mountPath: /secrets/federator-runtime-certificates
+              name: runtime-certificates
+              readOnly: true
+      restartPolicy: Always
+      securityContext:
+        fsGroup: 10101
+        runAsGroup: 10101
+        runAsNonRoot: true
+        runAsUser: 10101
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: n3-node-bcc-federator-server
+      volumes:
+        - emptyDir: {}
+          name: config-volume
+        - configMap:
+            name: n3-node-bcc-federator-server-properties
+          name: server-properties-volume
+        - name: runtime-certificates
+          secret:
+            secretName: federator-runtime-certificates
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: kafka-ui
+  name: n3-node-bcc-kafka-ui
+  namespace: n3-node-bcc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-ui
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: kafka-ui
+    spec:
+      containers:
+        - env:
+            - name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS
+              value: n3-node-bcc-kafka-kafka-bootstrap.n3-node-bcc.svc.cluster.local:9092
+            - name: KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL
+              value: "SASL_PLAINTEXT"
+            - name: KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM
+              value: "SCRAM-SHA-512"
+            - name: KAFKA_CLUSTERS_0_PROPERTIES_SASL_JAAS_CONFIG
+              valueFrom:
+                secretKeyRef:
+                  key: sasl.jaas.config
+                  name: kafka-user
+            - name: KAFKA_CLUSTERS_0_NAME
+              value: "bcc"
+          image: "provectuslabs/kafka-ui:v0.7.2"
+          imagePullPolicy: IfNotPresent
+          name: kafka-ui
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+      restartPolicy: Always
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n3-node-bcc-opa
+  namespace: n3-node-bcc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opa
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: federator-suite
+  template:
+    metadata:
+      annotations:
+        checksum/config: e80a74f2f8d7549987aab5b12bdf95a095d07c5b803c9d7945d08e0939d29d6e
+        sidecar.istio.io/inject: "true"
+      labels:
+        app: opa
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: opa
+                topologyKey: kubernetes.io/hostname
+              weight: 100
+      containers:
+        - args:
+            - "run"
+            - "--server"
+            - "--addr=0.0.0.0:8181"
+            - "--log-level=info"
+            - "--set=decision_logs.console=true"
+            - "--config-file=/policies/config.yaml"
+          image: "openpolicyagent/opa:1.20.0"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 5
+            httpGet:
+              path: /health
+              port: 8181
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          name: opa
+          ports:
+            - containerPort: 8181
+              name: http
+              protocol: TCP
+          readinessProbe:
+            failureThreshold: 5
+            httpGet:
+              path: /health?bundles
+              port: 8181
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 200m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /policies
+              name: opa-policies
+              readOnly: true
+      restartPolicy: Always
+      serviceAccountName: n3-node-bcc-opa
+      volumes:
+        - configMap:
+            name: n3-node-bcc-opa-policies
+          name: opa-policies
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: valkey-ui
+  name: n3-node-bcc-valkey-ui
+  namespace: n3-node-bcc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: valkey-ui
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+      labels:
+        app: valkey-ui
+    spec:
+      containers:
+        - env:
+            - name: RI_REDIS_HOST
+              value: "n3-node-bcc-valkey"
+            - name: RI_REDIS_ALIAS
+              value: "InternalValkey"
+            - name: RI_REDIS_PORT
+              value: "6379"
+            - name: RI_REDIS_TLS
+              value: "false"
+            - name: RI_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: valkey_password
+                  name: valkey-secrets
+            - name: RI_REDIS_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  key: valkey_username
+                  name: valkey-secrets
+          image: "redis/redisinsight:3.8.0"
+          imagePullPolicy: IfNotPresent
+          name: valkey-ui
+          ports:
+            - containerPort: 5540
+              name: http
+              protocol: TCP
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+      restartPolicy: Always
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: ia-federator-server-destination-rule
+  namespace: n3-node-bcc
+spec:
+  host: n3-node-bcc-federator-server.n3-node-bcc.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: vault-active-plaintext
+  namespace: n3-node-bcc
+spec:
+  host: n3-node-bcc-vault-active.n3-node-bcc.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: DISABLE
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: n3-node-bcc-federator-gateway
+  namespace: n3-node-bcc
+spec:
+  selector:
+    app: istio-ingress-passthrough
+  servers:
+    - hosts:
+        - ia-federator-bcc-aws.dev.ndtp.co.uk
+      port:
+        name: tls-passthrough
+        number: 443
+        protocol: TLS
+      tls:
+        mode: PASSTHROUGH
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  labels:
+    strimzi.io/cluster: n3-node-bcc-kafka
+  name: dual-role
+  namespace: n3-node-bcc
+spec:
+  replicas: 1
+  roles:
+    - controller
+    - broker
+  storage:
+    sizeLimit: 5Gi
+    type: ephemeral
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  labels:
+    strimzi.io/cluster: n3-node-bcc-kafka
+  name: kafka-user
+  namespace: n3-node-bcc
+spec:
+  authentication:
+    type: scram-sha-512
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  annotations:
+    strimzi.io/kraft: enabled
+    strimzi.io/node-pools: enabled
+  name: n3-node-bcc-kafka
+  namespace: n3-node-bcc
+spec:
+  entityOperator:
+    template:
+      pod:
+        metadata:
+          labels:
+            sidecar.istio.io/inject: "false"
+    userOperator: {}
+  kafka:
+    config:
+      auto.create.topics.enable: true
+      default.replication.factor: 1
+      min.insync.replicas: 1
+      offsets.topic.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      transaction.state.log.replication.factor: 1
+    listeners:
+      - authentication:
+          type: scram-sha-512
+        name: plain
+        networkPolicyPeers:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: n3-node-bcc
+        port: 9092
+        tls: false
+        type: internal
+    metadataVersion: 4.3-IV0
+    template:
+      pod:
+        metadata:
+          labels:
+            sidecar.istio.io/inject: "false"
+    version: 4.3.0
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: n3-node-bcc-permissive-mtls
+  namespace: n3-node-bcc
+spec:
+  mtls:
+    mode: PERMISSIVE
+  portLevelMtls:
+    "9090":
+      mode: DISABLE
+    "9091":
+      mode: DISABLE
+  selector:
+    matchLabels:
+      strimzi.io/name: n3-node-bcc-kafka
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: peerauthentication-strict
+  namespace: n3-node-bcc
+spec:
+  mtls:
+    mode: STRICT
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: n3-node-bcc-vault
+  namespace: n3-node-bcc
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: vault
+      component: server
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: n3-node-bcc-valkey
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: valkey
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: n3-node-bcc-vault-discovery-rolebinding
+  namespace: n3-node-bcc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: n3-node-bcc-vault-discovery-role
+subjects:
+  - kind: ServiceAccount
+    name: n3-node-bcc-vault
+    namespace: n3-node-bcc
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: n3-node-bcc-vault-service-registration
+  namespace: n3-node-bcc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: n3-node-bcc-vault-service-registration
+subjects:
+  - kind: ServiceAccount
+    name: n3-node-bcc-vault
+    namespace: n3-node-bcc
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: n3-node-bcc-vault-discovery-role
+  namespace: n3-node-bcc
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "watch", "list", "update", "patch"]
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: n3-node-bcc-vault-service-registration
+  namespace: n3-node-bcc
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "patch", "update"]
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: federator-suite-vault-internal
+  namespace: n3-node-bcc
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: n3-node-bcc-federator-certificate-manager
+  namespace: n3-node-bcc
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::537124944113:role/federator-access-role-bcc-client
+  labels:
+    app: federator-client
+  name: n3-node-bcc-federator-client
+  namespace: n3-node-bcc
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::537124944113:role/federator-access-role-bcc-server
+  labels:
+    app: federator-server
+  name: n3-node-bcc-federator-server
+  namespace: n3-node-bcc
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: n3-node-bcc-opa
+  namespace: n3-node-bcc
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::537124944113:role/federator-suite-bcc-vault-unseal-role
+  name: n3-node-bcc-vault
+  namespace: n3-node-bcc
+apiVersion: v1
+automountServiceAccountToken: false
+kind: ServiceAccount
+metadata:
+  name: n3-node-bcc-valkey
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: federator-client
+  name: n3-node-bcc-federator-client
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 8081
+      protocol: TCP
+      targetPort: http
+    - name: jobs-dashboard
+      port: 8085
+      protocol: TCP
+      targetPort: jobs-dashboard
+  selector:
+    app: federator-client
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: federator-suite
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: federator-server
+  name: n3-node-bcc-federator-server
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - appProtocol: tls
+      name: grpc-tls
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    - name: jobs-dashboard
+      port: 8085
+      protocol: TCP
+      targetPort: jobs-dashboard
+  selector:
+    app: federator-server
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: federator-suite
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: kafka-ui
+  name: n3-node-bcc-kafka-ui
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: http
+  selector:
+    app: kafka-ui
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  name: n3-node-bcc-opa
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 8181
+      protocol: TCP
+      targetPort: 8181
+  selector:
+    app: opa
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: federator-suite
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: valkey-ui
+  name: n3-node-bcc-valkey-ui
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 5540
+      protocol: TCP
+      targetPort: http
+  selector:
+    app: valkey-ui
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+  name: n3-node-bcc-vault
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 8200
+      targetPort: 8200
+    - name: https-internal
+      port: 8201
+      targetPort: 8201
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: vault
+    component: server
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+  labels:
+    vault-active: "true"
+  name: n3-node-bcc-vault-active
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 8200
+      targetPort: 8200
+    - name: https-internal
+      port: 8201
+      targetPort: 8201
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: vault
+    component: server
+    vault-active: "true"
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+  labels:
+    vault-internal: "true"
+  name: n3-node-bcc-vault-internal
+  namespace: n3-node-bcc
+spec:
+  clusterIP: None
+  ports:
+    - name: "http"
+      port: 8200
+      targetPort: 8200
+    - name: https-internal
+      port: 8201
+      targetPort: 8201
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: vault
+    component: server
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+  name: n3-node-bcc-vault-standby
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 8200
+      targetPort: 8200
+    - name: https-internal
+      port: 8201
+      targetPort: 8201
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: vault
+    component: server
+    vault-active: "false"
+apiVersion: v1
+kind: Service
+metadata:
+  name: n3-node-bcc-vault-ui
+  namespace: n3-node-bcc
+spec:
+  ports:
+    - name: http
+      port: 8200
+      targetPort: 8200
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: vault
+    component: server
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  name: n3-node-bcc-valkey
+spec:
+  ports:
+    - name: tcp
+      port: 6379
+      protocol: TCP
+      targetPort: tcp
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: valkey
+    statefulset.kubernetes.io/pod-name: n3-node-bcc-valkey-0
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  name: n3-node-bcc-valkey-headless
+spec:
+  clusterIP: None
+  ports:
+    - name: tcp
+      port: 6379
+      protocol: TCP
+      targetPort: tcp
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: valkey
+  type: ClusterIP
+apiVersion: v1
+kind: Service
+metadata:
+  name: n3-node-bcc-valkey-read
+spec:
+  ports:
+    - name: tcp
+      port: 6379
+      protocol: TCP
+      targetPort: tcp
+  selector:
+    app.kubernetes.io/instance: n3-node-bcc
+    app.kubernetes.io/name: valkey
+  type: ClusterIP
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: n3-node-bcc-vault
+  namespace: n3-node-bcc
+spec:
+  podManagementPolicy: Parallel
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: vault
+      component: server
+  serviceName: n3-node-bcc-vault-internal
+  template:
+    metadata:
+      annotations:
+        traffic.sidecar.istio.io/excludeInboundPorts: 8200,8201
+        traffic.sidecar.istio.io/excludeOutboundPorts: 8200,8201
+      labels:
+        component: server
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: "n3-node-bcc"
+                  app.kubernetes.io/name: vault
+                  component: server
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - args:
+            - "cp /vault/config/extraconfig-from-values.hcl /tmp/storageconfig.hcl;\n[ -n \"${HOST_IP}\" ] && sed -Ei \"s|HOST_IP|${HOST_IP?}|g\" /tmp/storageconfig.hcl;\n[ -n \"${POD_IP}\" ] && sed -Ei \"s|POD_IP|${POD_IP?}|g\" /tmp/storageconfig.hcl;\n[ -n \"${HOSTNAME}\" ] && sed -Ei \"s|HOSTNAME|${HOSTNAME?}|g\" /tmp/storageconfig.hcl;\n[ -n \"${API_ADDR}\" ] && sed -Ei \"s|API_ADDR|${API_ADDR?}|g\" /tmp/storageconfig.hcl;\n[ -n \"${TRANSIT_ADDR}\" ] && sed -Ei \"s|TRANSIT_ADDR|${TRANSIT_ADDR?}|g\" /tmp/storageconfig.hcl;\n[ -n \"${RAFT_ADDR}\" ] && sed -Ei \"s|RAFT_ADDR|${RAFT_ADDR?}|g\" /tmp/storageconfig.hcl;\n/usr/local/bin/docker-entrypoint.sh vault server -config=/tmp/storageconfig.hcl \n"
+          command:
+            - "/bin/sh"
+            - "-ec"
+          env:
+            - name: HOST_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: VAULT_K8S_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: VAULT_K8S_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: VAULT_ADDR
+              value: "http://127.0.0.1:8200"
+            - name: VAULT_API_ADDR
+              value: "http://$(POD_IP):8200"
+            - name: SKIP_CHOWN
+              value: "true"
+            - name: SKIP_SETCAP
+              value: "true"
+            - name: HOSTNAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: VAULT_CLUSTER_ADDR
+              value: "https://$(HOSTNAME).n3-node-bcc-vault-internal:8201"
+            - name: HOME
+              value: "/home/vault"
+          image: hashicorp/vault:1.18.1
+          imagePullPolicy: IfNotPresent
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5 && kill -SIGTERM $(pidof vault)"]
+          name: vault
+          ports:
+            - containerPort: 8200
+              name: http
+            - containerPort: 8201
+              name: https-internal
+            - containerPort: 8202
+              name: http-rep
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-ec", "vault status -tls-skip-verify"]
+            failureThreshold: 2
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            successThreshold: 1
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - mountPath: /vault/audit
+              name: audit
+            - mountPath: /vault/data
+              name: data
+            - mountPath: /vault/config
+              name: config
+            - mountPath: /home/vault
+              name: home
+        - envFrom:
+            - configMapRef:
+                name: vault-init-config
+          image: 537124944113.dkr.ecr.eu-west-2.amazonaws.com/n3-vault-init:1.0.1-20261127173407
+          imagePullPolicy: IfNotPresent
+          name: vault-setup
+          volumeMounts:
+            - mountPath: /policys
+              name: vault-policys
+              readOnly: true
+      hostNetwork: false
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 100
+      serviceAccountName: n3-node-bcc-vault
+      terminationGracePeriodSeconds: 10
+      volumes:
+        - configMap:
+            name: n3-node-bcc-vault-config
+          name: config
+        - name: vault-policys
+          projected:
+            defaultMode: 365
+            sources:
+              - configMap:
+                  name: vault-init-policys
+        - emptyDir: {}
+          name: home
+  updateStrategy:
+    type: OnDelete
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+    - metadata:
+        name: audit
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: n3-node-bcc-valkey
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  podManagementPolicy: OrderedReady
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: n3-node-bcc
+      app.kubernetes.io/name: valkey
+  serviceName: n3-node-bcc-valkey-headless
+  template:
+    metadata:
+      annotations:
+        checksum/initconfig: "32fe27bfede1c13b25825dd73ff160a3"
+      labels:
+        workload: valkey-data
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - args: ["/data/conf/valkey.conf"]
+          command: ["valkey-server"]
+          env:
+            - name: POD_INDEX
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['apps.kubernetes.io/pod-index']
+            - name: VALKEY_LOG_LEVEL
+              value: "notice"
+          image: docker.io/valkey/valkey:9.1.3
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            exec:
+              command:
+                - valkey-cli
+                - ping
+            failureThreshold: 3
+            initialDelaySeconds: 0
+            periodSeconds: 10
+            timeoutSeconds: 1
+          name: n3-node-bcc-valkey
+          ports:
+            - containerPort: 6379
+              name: tcp
+              protocol: TCP
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+          startupProbe:
+            exec:
+              command:
+                - valkey-cli
+                - ping
+            failureThreshold: 3
+            initialDelaySeconds: 0
+            periodSeconds: 10
+            timeoutSeconds: 1
+          volumeMounts:
+            - mountPath: /data
+              name: valkey-data
+            - mountPath: /etc/valkey
+              name: valkey-acl
+      initContainers:
+        - command: ["/scripts/init.sh"]
+          env:
+            - name: POD_INDEX
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['apps.kubernetes.io/pod-index']
+          image: docker.io/valkey/valkey:9.1.3
+          imagePullPolicy: IfNotPresent
+          name: n3-node-bcc-valkey-init
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+          volumeMounts:
+            - mountPath: /data
+              name: valkey-data
+            - mountPath: /scripts
+              name: scripts
+            - mountPath: /etc/valkey
+              name: valkey-acl
+            - mountPath: /valkey-users-secret
+              name: valkey-users-secret
+              readOnly: true
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: n3-node-bcc-valkey
+      topologySpreadConstraints:
+        - labelSelector:
+            matchLabels:
+              workload: valkey-data
+          maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+        - labelSelector:
+            matchLabels:
+              workload: valkey-data
+          maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+      volumes:
+        - configMap:
+            defaultMode: 0555
+            name: n3-node-bcc-valkey-init-scripts
+          name: scripts
+        - emptyDir:
+            medium: Memory
+          name: valkey-acl
+        - name: valkey-users-secret
+          secret:
+            defaultMode: 0400
+            secretName: valkey-secrets
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: valkey-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: "1Gi"
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: certificate-manager-vault-auth
+  namespace: n3-node-bcc
+spec:
+  kubernetes:
+    role: certificate-manager-role
+    serviceAccount: n3-node-bcc-federator-certificate-manager
+  method: kubernetes
+  mount: kubernetes
+  vaultConnectionRef: federator-suite-vault-internal
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: federator-suite-vault-internal
+  namespace: n3-node-bcc
+spec:
+  kubernetes:
+    audiences:
+      - vault
+    role: client-server-vault-reader-role
+    serviceAccount: federator-suite-vault-internal
+  method: kubernetes
+  mount: kubernetes
+  vaultConnectionRef: federator-suite-vault-internal
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultConnection
+metadata:
+  name: federator-suite-vault-internal
+  namespace: n3-node-bcc
+spec:
+  address: "http://n3-node-bcc-vault-active.n3-node-bcc.svc.cluster.local:8200"
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: certificate-manager-keystore-password
+  namespace: n3-node-bcc
+spec:
+  destination:
+    create: true
+    name: certificate-manager-keystore-password
+    overwrite: true
+    transformation:
+      excludeRaw: true
+      excludes:
+        - '.*'
+      templates:
+        keystore_password:
+          text: "{{ get .Secrets \"password\" }}"
+  mount: node-net
+  path: client/keystore-password
+  refreshAfter: 30s
+  type: kv-v2
+  vaultAuthRef: certificate-manager-vault-auth
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: certificate-manager-truststore-password
+  namespace: n3-node-bcc
+spec:
+  destination:
+    create: true
+    name: certificate-manager-truststore-password
+    overwrite: true
+    transformation:
+      excludeRaw: true
+      excludes:
+        - '.*'
+      templates:
+        truststore_password:
+          text: "{{ get .Secrets \"password\" }}"
+  mount: node-net
+  path: client/truststore-password
+  refreshAfter: 30s
+  type: kv-v2
+  vaultAuthRef: certificate-manager-vault-auth
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: federator-suite-runtime-certificates
+  namespace: n3-node-bcc
+spec:
+  destination:
+    create: true
+    name: federator-runtime-certificates
+    overwrite: true
+    transformation:
+      excludeRaw: true
+      excludes:
+        - '.*'
+      templates:
+        keystore.p12:
+          text: "{{ get .Secrets \"keystore.p12\" | b64dec }}"
+        keystore.password:
+          text: "{{ get .Secrets \"keystore.password\" }}"
+        truststore.p12:
+          text: "{{ get .Secrets \"truststore.p12\" | b64dec }}"
+        truststore.password:
+          text: "{{ get .Secrets \"truststore.password\" }}"
+  mount: node-net
+  path: output
+  refreshAfter: 30s
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: n3-node-bcc-federator-server
+    - kind: Deployment
+      name: n3-node-bcc-federator-client
+  type: kv-v2
+  vaultAuthRef: certificate-manager-vault-auth
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: federator-suite-valkey-auth
+  namespace: n3-node-bcc
+spec:
+  destination:
+    create: true
+    name: valkey-secrets
+    overwrite: true
+    transformation:
+      excludeRaw: true
+      excludes:
+        - '.*'
+      templates:
+        sentinel_password:
+          text: "{{ get .Secrets \"sentinel_password\" }}"
+        sentinel_username:
+          text: "{{ get .Secrets \"sentinel_username\" }}"
+        valkey_password:
+          text: "{{ get .Secrets \"valkey_password\" }}"
+        valkey_username:
+          text: "{{ get .Secrets \"valkey_username\" }}"
+  mount: secret
+  path: /apps/valkey
+  refreshAfter: 30s
+  rolloutRestartTargets:
+    - kind: StatefulSet
+      name: n3-node-bcc-valkey
+  type: kv-v2
+  vaultAuthRef: federator-suite-vault-internal
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: n3-node-bcc-federator-vs
+  namespace: n3-node-bcc
+spec:
+  gateways:
+    - n3-node-bcc-federator-gateway
+  hosts:
+    - ia-federator-bcc-aws.dev.ndtp.co.uk
+  tls:
+    - match:
+        - port: 443
+          sniHosts:
+            - ia-federator-bcc-aws.dev.ndtp.co.uk
+      route:
+        - destination:
+            host: n3-node-bcc-federator-server.n3-node-bcc.svc.cluster.local
+            port:
+              number: 8080
+app: istio-ingress-passthrough
+app.kubernetes.io/instance: n3-node-bcc
+app.kubernetes.io/managed-by: Helm
+app.kubernetes.io/name: federator-suite
+app.kubernetes.io/version: "0.4.1"
+helm.sh/chart: federator-suite-0.2.4
+app.kubernetes.io/instance: n3-node-bcc
+app.kubernetes.io/managed-by: Helm
+app.kubernetes.io/name: federator-suite
+app.kubernetes.io/version: "0.4.1"
+helm.sh/chart: federator-suite-0.2.4
