@@ -24,10 +24,10 @@
 
 # Exclude development files
 values-secrets.yaml
-values/overrides/*/secrets.yaml
-values/overrides/*/secrets/*.yaml
+values/
 kind-config.yaml
 Makefile
+Makefile.local
 scripts/
 environments/
 documentation/

@@ -1,0 +1,19 @@
+{{- if .Values.secureOpaAgent.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "secureopa.name" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "federator-suite.labels" . | nindent 4 }}
+    app.kubernetes.io/component: secure-opa-allowPrivilegeEscalation
+data:
+  # Same Keycloak realm and URL as the management-node API and the control plane.
+  ISSUER_URL: {{ .Values.secureOpaAgent.config.issuerUrl | quote }}
+  # In-cluster address of the control plane (Service of DPAV-3482, HTTPS with client certificates).
+  SPCP_UPSTREAM: {{ .Values.secureOpaAgent.config.spcpUpstream | quote }}
+  # Name checked against the certificate of the control plane. Assumes the wildcard
+  # *.dev.ndtp.co.uk is its server certificate (to confirm with Steven).
+  SPCP_TLS_NAME: {{ .Values.secureOpaAgent.config.spcpTlsName | quote }}
+{{- end }}

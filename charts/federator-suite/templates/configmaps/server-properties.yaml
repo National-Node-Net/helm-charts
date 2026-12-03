@@ -86,10 +86,10 @@ data:
     server.p12FilePath=/secrets/federator-runtime-certificates/keystore.p12
     server.p12Password=${RUNTIME_KEYSTORE_PASSWORD}
 
-{{ if .Values.opa.enabled }}
+{{ if .Values.secureOpaAgent.enabled }}
     # Policy decisions are evaluated by this release's namespace-local OPA.
     policy.enforcement.enabled=true
-    opa.url=http://{{ include "opa.name" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.opa.service.port | default 8181 }}
+    opa.url=http://{{ include "secureopa.name" . }}.{{ .Release.Namespace }}.svc.cluster.local:8090
     opa.decision-path=/v1/data/producer/decision
     opa.connect-timeout=5
     opa.read-timeout=5

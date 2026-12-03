@@ -1,0 +1,27 @@
+{{- if and .Values.serviceMesh.istio.enabled .Values.secureOpaAgent.enabled }}
+{{- if .Values.serviceMesh.istio.authorizationPolicy.denyByDefault }}
+# With deny-by-default enabled, nothing can reach the agent until a policy allows it. 
+# The agent terminates the mTLS of its clients itself
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: federator-allow-secure-opa-agent
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "federator-suite.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: secure-opa-agent
+      {{- include "federator-suite.selectorLabels" . | nindent 6 }}
+  rules:
+  - from:
+    - source:
+        namespaces:
+          - {{ .Release.Namespace }}
+    to:
+    - operation:
+        ports:
+        - "8181"
+{{- end }}
+{{- end }}

@@ -1,0 +1,129 @@
+{{- if .Values.secureOpaAgent.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "secureopa.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "federator-suite.labels" . | nindent 4 }}
+    app: secure-opa-agent
+    app.kubernetes.io/component: secure-opa-agent
+spec:
+  replicas: {{ .Values.secureOpaAgent.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: secure-opa-agent
+      {{- include "federator-suite.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/secure-opa-agent/configmap.yaml") . | sha256sum }}
+        {{- include "federator-suite.istio.inject" . | nindent 8 }}
+      labels:
+        {{- include "federator-suite.labels" . | nindent 8 }}
+        app: secure-opa-agent
+        app.kubernetes.io/component: secure-opa-agent
+    spec:
+      serviceAccountName: {{ include "secureopa.serviceAccountName" . }}
+      terminationGracePeriodSeconds: {{ .Values.secureOpaAgent.terminationGracePeriodSeconds | default 30 }}
+      restartPolicy: {{ .Values.secureOpaAgent.restartPolicy | default "Always" }}
+      {{- with .Values.secureOpaAgent.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 6 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.secureOpaAgent.podSecurityContext | nindent 8 }}     
+      containers:
+      - name: secure-opa-agent
+        image: "{{ .Values.secureOpaAgent.image.repository }}:{{ .Values.secureOpaAgent.image.tag }}"
+        imagePullPolicy: {{ .Values.secureOpaAgent.image.pullPolicy | default "IfNotPresent" }}
+        ports:
+        - name: https
+          containerPort: 8181
+          protocol: TCP
+        # The agent listens on this port only when PLAIN_HTTP_PORT=8090.
+        - name: http
+          containerPort: 8090
+          protocol: TCP
+        - name: health
+          containerPort: 8282
+          protocol: TCP
+        envFrom:
+        # The environment supplies ISSUER_URL, CLIENT_ID, SPCP_UPSTREAM and SPCP_TLS_NAME.
+        - configMapRef:
+            name: {{ include "secureopa.name" . }}-config
+        env:
+        # users are not allowed to change these ( a TLS_P12_ALIAS change requires a new image build )
+        - name: TLS_P12_ALIAS
+          value: "federator"
+        - name: CLIENT_ID
+          value: SECURE_OPA_AGENT
+        - name: TLS_P12
+          value: /stores/keystore.p12
+        - name: TLS_TRUSTSTORE_P12
+          value: /stores/truststore.p12
+        - name: DISCOVERY_RESOURCE
+          value: /discovery
+        - name: PLAIN_HTTP_PORT
+          value: "8090"
+
+        - name: TLS_P12_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: federator-runtime-certificates
+              key: keystore.password
+        - name: TLS_TRUSTSTORE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: federator-runtime-certificates
+              key: truststore.password
+        startupProbe:
+          httpGet:
+            path: /health
+            port: health
+          periodSeconds: 5
+          failureThreshold: 24
+        readinessProbe:
+          httpGet:
+            path: /health?bundles
+            port: health
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: health
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 5         
+        resources:
+          {{- toYaml .Values.secureOpaAgent.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.secureOpaAgent.securityContext | nindent 10 }}          
+        volumeMounts:
+        - name: stores
+          mountPath: /stores
+          readOnly: true
+        - name: runtime
+          mountPath: /run/opa-agent
+      volumes:
+      - name: stores
+        secret:
+          secretName: federator-runtime-certificates
+          defaultMode: 0440
+          items:
+          - key: keystore.p12
+            path: keystore.p12
+          - key: truststore.p12
+            path: truststore.p12
+      - name: runtime
+        emptyDir: {}
+{{- end }}

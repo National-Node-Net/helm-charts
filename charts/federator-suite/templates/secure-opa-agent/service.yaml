@@ -1,0 +1,26 @@
+{{- if .Values.secureOpaAgent.enabled }}
+---
+# The Deployment joins the Istio mesh when serviceMesh.istio.enabled is true.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "secureopa.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "federator-suite.labels" . | nindent 4 }}
+    app.kubernetes.io/component: secure-opa-agent
+spec:
+  type: {{ .Values.secureOpaAgent.service.type | default "ClusterIP" }}
+  selector:
+    app: secure-opa-agent
+    {{ include "federator-suite.selectorLabels" . | nindent 4 }}
+  ports:
+  - name: https
+    port: {{ .Values.secureOpaAgent.service.port | default 8181 }}
+    targetPort: 8181
+    protocol: TCP
+  - name: http
+    port: 8090
+    targetPort: http
+    protocol: TCP
+{{- end }}

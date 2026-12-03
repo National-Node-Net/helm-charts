@@ -41,7 +41,7 @@ MAKESCRIPTS = scripts/make
 TYPE ?= aws
 CREDS ?=
 
-COMPONENT_VALUES = -f values/common-values.yaml -f values/kafka.yaml -f values/valkey.yaml -f values/vault.yaml -f values/certificate-manager.yaml -f values/opa.yaml -f values/federator.yaml -f values/istio.yaml
+COMPONENT_VALUES = -f values/common-values.yaml -f values/kafka.yaml -f values/valkey.yaml -f values/vault.yaml -f values/certificate-manager.yaml -f values/secure-opa-agent.yaml -f values/federator.yaml -f values/istio.yaml
 
 ifeq ($(ENV),local)
 VALUES_FILES = $(COMPONENT_VALUES) -f values/local/local.yml -f values/overrides/local/$(ORG).yaml
@@ -174,7 +174,7 @@ validate: ## Validate configuration before deployment
 	@test -f values/valkey.yaml || (echo "ERROR: values/valkey.yaml not found" && exit 1)
 	@test -f values/vault.yaml || (echo "ERROR: values/vault.yaml not found" && exit 1)
 	@test -f values/certificate-manager.yaml || (echo "ERROR: values/certificate-manager.yaml not found" && exit 1)
-	@test -f values/opa.yaml || (echo "ERROR: values/opa.yaml not found" && exit 1)
+	@test -f values/secure-opa-agent.yaml || (echo "ERROR: values/secure-opa-agent.yaml not found" && exit 1)
 	@test -f values/federator.yaml || (echo "ERROR: values/federator.yaml not found" && exit 1)
 ifeq ($(ENV),local)
 	@test -f values/local/local.yml || (echo "ERROR: values/local/local.yml not found" && exit 1)
