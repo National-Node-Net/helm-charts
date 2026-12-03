@@ -43,7 +43,6 @@ federator-suite/
 │   ├── check-prereqs.sh        # Checks required tools
 │   ├── generate-certs.sh       # Generates local certs, updates secrets values
 │   └── make/                   # Makefile helper scripts
-│       ├── bootstrap_runtime_secrets.sh # Bootstraps local runtime secrets into Vault
 │       ├── build_deps.sh        # Builds chart dependencies
 │       ├── healthcheck.sh       # Checks deployed services
 │       ├── image_pull_secrets.sh # Creates/refreshes registry pull Secret
@@ -169,9 +168,8 @@ Additional for local KIND:
 
 ```bash
 ./scripts/check-prereqs.sh        # 1. Verify tools
-make generate-certs ORG=org1      # 2. Generate certs (if needed)
-make deploy-local ORG=bcc         # 3. Deploy
-make healthcheck ORG=bcc          # 4. Verify
+make deploy-local ORG=bcc         # 2. Deploy
+make healthcheck ORG=bcc          # 3. Verify
 ```
 
 ### Secrets

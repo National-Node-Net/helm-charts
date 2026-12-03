@@ -9,14 +9,13 @@
 
 SHELL := /usr/bin/env bash
 
-.PHONY: help deploy setup_cluster image_pull_secrets build_deps install_prerequisites bootstrap_runtime_secrets validate test template status logs clean uninstall destroy
+.PHONY: help deploy setup_cluster image_pull_secrets build_deps install_prerequisites validate test template status logs clean uninstall destroy
 
 RELEASE_NAME ?= federator-suite
 NAMESPACE ?= ia-federation
 KIND_CLUSTER ?= federator-suite-kind-cluster
 CHART_PATH := .
 MAKESCRIPTS := scripts/make
-RUNTIME_SECRETS_FILE ?=
 TYPE ?= aws
 CREDS ?=
 
@@ -36,15 +35,14 @@ VALUES_FILES := $(COMPONENT_VALUES) \
 help:
 	@echo "Local Kind Federator Suite"
 	@echo
-	@echo "Usage: make -f Makefile.local [target] [RUNTIME_SECRETS_FILE=path]"
+	@echo "Usage: make -f Makefile.local [target]"
 	@echo
 	@echo "Targets:"
 	@echo "  deploy                    Create/configure Kind and deploy the chart"
 	@echo "  image_pull_secrets       Create/refresh the namespace registry Secret"
-	@echo "  validate                  Check local values and render the chart"
-	@echo "  test                      Render and lint the chart"
+	@echo "  validate                  Check local values files and lint the chart"
+	@echo "  test                      Update dependencies and lint with CI values"
 	@echo "  template                  Render manifests to stdout"
-	@echo "  bootstrap_runtime_secrets Write local runtime JSON into Vault"
 	@echo "  status                    Show pods and services"
 	@echo "  logs                      Follow the Vault setup logs"
 	@echo "  uninstall                 Remove the Helm release"
@@ -54,10 +52,7 @@ deploy: validate setup_cluster build_deps install_prerequisites
 	@echo "==> Deploying $(RELEASE_NAME) (NS=$(NAMESPACE))..."
 	@helm upgrade --install $(RELEASE_NAME) $(CHART_PATH) \
 		-n $(NAMESPACE) $(VALUES_FILES) --timeout 10m
-	@$(MAKE) -f Makefile.local bootstrap_runtime_secrets
-	@echo "==> Waiting for federator-runtime-properties..."
-	@kubectl wait -n $(NAMESPACE) \
-		--for=condition=Ready vaultstaticsecret/federator-runtime-properties --timeout=10m
+	@echo "==> Waiting for applications..."
 	@kubectl rollout status -n $(NAMESPACE) deployment/$(RELEASE_NAME)-federator-server --timeout=10m
 	@kubectl rollout status -n $(NAMESPACE) deployment/$(RELEASE_NAME)-federator-client --timeout=10m
 	@$(MAKE) -f Makefile.local status
@@ -85,10 +80,6 @@ install_prerequisites:
 	@bash $(MAKESCRIPTS)/install_vault_secrets_operator.sh
 	@kubectl label namespace $(NAMESPACE) istio-injection=enabled --overwrite || true
 
-bootstrap_runtime_secrets:
-	@bash $(MAKESCRIPTS)/bootstrap_runtime_secrets.sh \
-		"$(NAMESPACE)" "$(RELEASE_NAME)" "$(RUNTIME_SECRETS_FILE)"
-
 validate:
 	@test -f values/common-values.yaml
 	@test -f values/kafka.yaml
@@ -99,15 +90,14 @@ validate:
 	@test -f values/federator.yaml
 	@test -f values/istio.yaml
 	@test -f values/local/local.yml
-	@test -n "$(RUNTIME_SECRETS_FILE)" || (echo "ERROR: RUNTIME_SECRETS_FILE is required" && exit 1)
-	@test -f $(RUNTIME_SECRETS_FILE)
-	@jq -e 'type == "object"' $(RUNTIME_SECRETS_FILE) >/dev/null
 	@helm lint $(CHART_PATH) $(VALUES_FILES)
 	@echo "==> Local values validated for NAMESPACE=$(NAMESPACE)"
 
-test: validate
-	@helm template test-local $(CHART_PATH) $(VALUES_FILES) --namespace $(NAMESPACE) >/dev/null
-	@echo "==> Local chart rendered successfully"
+test:
+	@helm dependency update $(CHART_PATH)/charts/valkey
+	@helm dependency update $(CHART_PATH)/charts/vault
+	@helm dependency update $(CHART_PATH)
+	@helm lint $(CHART_PATH) $(COMPONENT_VALUES)
 
 template:
 	@helm template $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES)

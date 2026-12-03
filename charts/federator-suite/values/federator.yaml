@@ -101,6 +101,9 @@ federatorServer:
     mtlsEnabled: true
     keepAliveTime: 10
     
+    # revocation
+    revocationEnforcementEnabled: true 
+
     # Client name (org identifier)
     clientName: ""
     
@@ -264,6 +267,9 @@ federatorClient:
     # Consumer group (org identifier)
     consumerGroup: ""
     
+    # revocation
+    revocationEnforcementEnabled: true
+
     # File storage configuration
     storage:
       provider: LOCAL  # LOCAL, S3, AZURE, or GCS

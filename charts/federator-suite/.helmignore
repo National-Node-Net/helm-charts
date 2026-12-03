@@ -26,7 +26,6 @@
 values-secrets.yaml
 values/overrides/*/secrets.yaml
 values/overrides/*/secrets/*.yaml
-values/dry-run.yaml
 kind-config.yaml
 Makefile
 scripts/

@@ -87,4 +87,8 @@ data:
 
     # File Storage Configuration
     {{- include "storage" . | nindent 4 }}
+
+    # Cert Revocation
+    revocation.enforcement.enabled={{ .Values.federatorClient.config.revocationEnforcementEnabled }}
+
 {{- end }}
