@@ -1,14 +1,9 @@
 # Local Kind Deployment Configuration
-# Usage: helm install federator-suite . -f values.yaml -f values-local.yaml -f values-secrets.yaml
+# Usage: make -f Makefile.local deploy
 
 global:
   environment: local
   clusterType: kind
-
-# Runtime certificates and application settings are bootstrapped into Vault
-# from values/overrides/local/<org>.secrets.json, then rendered by VaultStaticSecret.
-secrets:
-  create: false
 
 # Use in-cluster Strimzi Kafka for local
 kafka:

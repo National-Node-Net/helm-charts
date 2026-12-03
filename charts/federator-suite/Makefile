@@ -13,14 +13,12 @@ help: ## Show this help message
 	@echo "  ORG                  organisation values file (default: bcc)"
 	@echo "  RELEASE_NAME         helm release name (default: federator-suite)"
 	@echo "  NAMESPACE            kubernetes namespace derived from the org values file"
-	@echo "  RUNTIME_SECRETS_FILE local vault json (default: values/overrides/local/<org>.secrets.json)"
 	@echo "  TYPE                 image registry type for image_pull_secrets (default: aws)"
 	@echo "  CREDS                registry credentials json for image_pull_secrets"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make deploy-local ENV=local ORG=bcc"
 	@echo "  make image_pull_secrets ENV=local ORG=bcc TYPE=aws CREDS='{\"AWS_PROFILE\":\"dev\",\"AWS_REGION\":\"eu-west-2\"}'"
-	@echo "  make bootstrap_runtime_secrets ENV=local ORG=bcc"
 	@echo "  make validate ENV=local ORG=bcc"
 	@echo "  make status ENV=local ORG=bcc"
 	@echo "  make healthcheck ENV=local ORG=bcc"
@@ -46,8 +44,7 @@ CREDS ?=
 COMPONENT_VALUES = -f values/common-values.yaml -f values/kafka.yaml -f values/valkey.yaml -f values/vault.yaml -f values/certificate-manager.yaml -f values/opa.yaml -f values/federator.yaml -f values/istio.yaml
 
 ifeq ($(ENV),local)
-VALUES_FILES = $(COMPONENT_VALUES) -f values/overrides/local/local.yaml -f values/overrides/local/$(ORG).yaml
-RUNTIME_SECRETS_FILE ?= values/overrides/local/$(ORG).secrets.json
+VALUES_FILES = $(COMPONENT_VALUES) -f values/local/local.yml -f values/overrides/local/$(ORG).yaml
 NAMESPACE ?= $(shell grep 'namespace:' values/overrides/local/$(ORG).yaml 2>/dev/null | head -1 | awk '{print $$2}' || echo "ia-federation")
 else ifeq ($(ENV),dev)
 VALUES_FILES = $(COMPONENT_VALUES) -f values/overrides/dev/$(ORG).yaml
@@ -80,14 +77,7 @@ deploy: ## Deploy federator suite (ENV=local|dev|prod ORG=bcc|env|heg)
 	@$(MAKE) _istio-inject-if-enabled
 	@echo "==> Installing chart..."
 ifeq ($(ENV),local)
-	@# Do not use Helm --wait here: the applications require the Secret which is
-	@# created only after the local Vault bootstrap below.
 	@helm upgrade --install $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES) --timeout 10m
-	@# The bootstrap waits for Vault, writes the org.secrets JSON, then VSO creates the
-	@# federator-runtime-properties Kubernetes Secret.
-	@$(MAKE) bootstrap_runtime_secrets
-	@echo "==> Waiting for federator-runtime-properties..."
-	@kubectl wait -n $(NAMESPACE) --for=condition=Ready vaultstaticsecret/federator-runtime-properties --timeout=10m
 	@echo "==> Waiting for applications..."
 	@kubectl rollout status -n $(NAMESPACE) deployment/$(RELEASE_NAME)-federator-server --timeout=10m
 	@kubectl rollout status -n $(NAMESPACE) deployment/$(RELEASE_NAME)-federator-client --timeout=10m
@@ -154,10 +144,6 @@ install_vault_secrets_operator: ## Install or verify the Vault Secrets Operator 
 image_pull_secrets: ## Create or refresh a registry image-pull Secret
 	@bash $(MAKESCRIPTS)/image_pull_secrets.sh "$(NAMESPACE)" "$(TYPE)" '$(CREDS)'
 
-.PHONY: bootstrap_runtime_secrets
-bootstrap_runtime_secrets: ## Write local org secrets JSON to Vault for federator-runtime-properties
-	@bash $(MAKESCRIPTS)/bootstrap_runtime_secrets.sh "$(NAMESPACE)" "$(RELEASE_NAME)" "$(RUNTIME_SECRETS_FILE)"
-
 .PHONY: _istio-inject-if-enabled
 _istio-inject-if-enabled:
 	@ISTIO_ENABLED=$$(helm template $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES) 2>/dev/null | \
@@ -191,9 +177,8 @@ validate: ## Validate configuration before deployment
 	@test -f values/opa.yaml || (echo "ERROR: values/opa.yaml not found" && exit 1)
 	@test -f values/federator.yaml || (echo "ERROR: values/federator.yaml not found" && exit 1)
 ifeq ($(ENV),local)
-	@test -f values/overrides/local/local.yaml || (echo "ERROR: values/overrides/local/local.yaml not found" && exit 1)
+	@test -f values/local/local.yml || (echo "ERROR: values/local/local.yml not found" && exit 1)
 	@test -f values/overrides/local/$(ORG).yaml || (echo "ERROR: values/overrides/local/$(ORG).yaml not found" && exit 1)
-	@test -f $(RUNTIME_SECRETS_FILE) || (echo "ERROR: $(RUNTIME_SECRETS_FILE) not found" && exit 1)
 else
 	@test -f values/overrides/$(ENV)/$(ORG).yaml || (echo "ERROR: values/overrides/$(ENV)/$(ORG).yaml not found" && exit 1)
 	@test -f $(SECRETS_FILE) || (echo "ERROR: $(SECRETS_FILE) not found" && exit 1)
@@ -223,11 +208,9 @@ else
 endif
 
 .PHONY: check-secrets
-check-secrets: ## Verify secrets file exists
+check-secrets: ## Verify dev or prod secrets file exists
 	@if [ "$(ENV)" = local ]; then \
-		test -f "$(RUNTIME_SECRETS_FILE)" || (echo "ERROR: $(RUNTIME_SECRETS_FILE) not found" && exit 1); \
-		jq -e 'type == "object"' "$(RUNTIME_SECRETS_FILE)" >/dev/null || (echo "ERROR: $(RUNTIME_SECRETS_FILE) must be a JSON object" && exit 1); \
-		echo "  Runtime secrets JSON is ready for Vault bootstrap"; \
+		echo "  Vault provides local runtime certificates"; \
 	else \
 		echo "==> Checking: $(SECRETS_FILE)"; \
 		test -f "$(SECRETS_FILE)" || (echo "ERROR: Secrets file not found" && exit 1); \
