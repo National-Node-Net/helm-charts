@@ -59,6 +59,20 @@ spec:
         - configMapRef:
             name: {{ include "secureopa.name" . }}-config
         env:
+        # users are not allowed to change these ( a TLS_P12_ALIAS change requires a new image build )
+        - name: TLS_P12_ALIAS
+          value: "federator"
+        - name: CLIENT_ID
+          value: SECURE_OPA_AGENT
+        - name: TLS_P12
+          value: /stores/keystore.p12
+        - name: TLS_TRUSTSTORE_P12
+          value: /stores/truststore.p12
+        - name: DISCOVERY_RESOURCE
+          value: /discovery
+        - name: PLAIN_HTTP_PORT
+          value: "8090"
+
         - name: TLS_P12_PASSWORD
           valueFrom:
             secretKeyRef:
@@ -88,14 +102,11 @@ spec:
             port: health
           periodSeconds: 30
           timeoutSeconds: 5
-          failureThreshold: 5
-         
+          failureThreshold: 5         
         resources:
           {{- toYaml .Values.secureOpaAgent.resources | nindent 10 }}
-
         securityContext:
-          {{- toYaml .Values.secureOpaAgent.securityContext | nindent 10 }}
-          
+          {{- toYaml .Values.secureOpaAgent.securityContext | nindent 10 }}          
         volumeMounts:
         - name: stores
           mountPath: /stores
@@ -115,30 +126,3 @@ spec:
       - name: runtime
         emptyDir: {}
 {{- end }}
-
-
-#  podSecurityContext:
-#         # The agent runs as UID/GID 10001 and needs group access to the PKCS#12 files.
-#         fsGroup: 10001
-#         seccompProfile:
-#           type: RuntimeDefault
-
-
-#            resources:
-#             requests:
-#               cpu: 100m
-#               memory: 128Mi
-#             limits:
-#               memory: 256Mi
-
-
-  
-
-            # allowPrivilegeEscalation: false
-            # capabilities:
-            #   drop:
-            #     - ALL
-            # readOnlyRootFilesystem: true
-            # runAsNonRoot: true
-            # runAsUser: 10001
-            # runAsGroup: 10001

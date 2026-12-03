@@ -16,20 +16,4 @@ data:
   # Name checked against the certificate of the control plane. Assumes the wildcard
   # *.dev.ndtp.co.uk is its server certificate (to confirm with Steven).
   SPCP_TLS_NAME: {{ .Values.secureOpaAgent.config.spcpTlsName | quote }}
-  # Client SECURE_OPA_AGENT (DPAV-3639), created in the Keycloak GUI
-  CLIENT_ID: SECURE_OPA_AGENT
-  # The certificates come from the shared management-node mTLS Secret (PKCS#12), converted to PEM by
-  # the agent at start. Alias "client" is the client certificate; "dev-ndtp" (the ACM wildcard) is
-  # serverAuth only and cannot be used as a client certificate. The passwords are in the Deployment.
-  # The alias has to be "federator" changing this requires a new secure-opa-agent container
-  TLS_P12: /stores/keystore.p12
-  TLS_P12_ALIAS: federator
-  TLS_TRUSTSTORE_P12: /stores/truststore.p12
-  # The control plane tells the agent which bundles to load (GET /api/v1/discovery) instead of a fixed
-  # bundle. The node of the token (azp SECURE_OPA_AGENT) needs a row in the control plane registry.
-  DISCOVERY_RESOURCE: /discovery
-  # V0 (architect, 2026-11-23): the clients query the agent over plain HTTP without a token. This starts
-  # the plain query listener of the image (only GET/POST /v1/data/; the agent forwards to OPA with its own
-  # certificate). Istio decides who can reach it (authorization-policy.yaml).
-  PLAIN_HTTP_PORT: "8090"
 {{- end }}
