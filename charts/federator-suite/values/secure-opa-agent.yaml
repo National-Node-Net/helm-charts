@@ -1,8 +1,7 @@
 # Load this values file to enable secure OPA.
 secureOpaAgent:
   enabled: true
-  # Used by both the Deployment and Service. Keep it distinct from regular OPA.
-  deploymentName: secure-opa-agent
+  # deploymentName: secure-opa-agent optional override
   replicaCount: 1
 
   image:
