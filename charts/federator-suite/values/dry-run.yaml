@@ -1,9 +1,0 @@
-# Test Values - Bypasses certificate requirements for dry-run testing
-# DO NOT USE IN PRODUCTION
-
-secrets:
-  create: false  # Don't create secrets for dry-run
-  certificates:
-    external:
-      existingSecrets:
-        federationCert: "existing-federation-cert"

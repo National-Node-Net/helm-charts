@@ -35,7 +35,6 @@ env:
     -f values/secure-opa-agent.yaml
     -f values/federator.yaml
     -f values/istio.yaml
-    -f values/dry-run.yaml
 
 jobs:
   check:
