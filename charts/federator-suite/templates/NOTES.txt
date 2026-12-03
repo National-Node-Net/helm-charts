@@ -38,8 +38,8 @@ Components Deployed:
 {{- if .Values.certificateManager.enabled }}
   Certificate Manager (headless scheduler)
 {{- end }}
-{{- if .Values.opa.enabled }}
-  OPA (Open Policy Agent)
+{{- if .Values.secureOpaAgent.enabled }}
+  Secure OPA (Secure Open Policy Agent)
 {{- end }}
 {{- if .Values.kafka.ui.enabled }}
   Kafka UI
@@ -193,7 +193,7 @@ helm upgrade {{ .Release.Name }} . -n {{ .Release.Namespace }} \\
   -f values/valkey.yaml \\
   -f values/vault.yaml \\
   -f values/certificate-manager.yaml \\
-  -f values/opa.yaml \\
+  -f values/secure-opa-agent.yaml \\
   -f values/federator.yaml \\
   -f values/istio.yaml \\
 {{- if eq .Values.global.environment "local" }}
