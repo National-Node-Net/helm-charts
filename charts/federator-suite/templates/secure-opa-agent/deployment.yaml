@@ -92,7 +92,7 @@ spec:
           failureThreshold: 24
         readinessProbe:
           httpGet:
-            path: /health?bundles
+            path: /health # temprary fix /health?bundles
             port: health
           periodSeconds: 10
           timeoutSeconds: 5
