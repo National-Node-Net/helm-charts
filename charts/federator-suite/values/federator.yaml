@@ -103,6 +103,7 @@ federatorServer:
     
     # revocation
     revocationEnforcementEnabled: true 
+    revocationOcspRequireSignerEku: true
 
     # Client name (org identifier)
     clientName: ""
@@ -269,6 +270,7 @@ federatorClient:
     
     # revocation
     revocationEnforcementEnabled: true
+    revocationOcspRequireSignerEku: true
 
     # File storage configuration
     storage:

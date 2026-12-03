@@ -90,5 +90,6 @@ data:
 
     # Cert Revocation
     revocation.enforcement.enabled={{ .Values.federatorClient.config.revocationEnforcementEnabled }}
+    revocation.ocsp.requireSignerEku={{ .Values.federatorClient.config.revocationOcspRequireSignerEku }}
 
 {{- end }}
