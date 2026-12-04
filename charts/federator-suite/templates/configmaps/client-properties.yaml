@@ -88,8 +88,30 @@ data:
     # File Storage Configuration
     {{- include "storage" . | nindent 4 }}
 
-    # Cert Revocation
+    # Revocation (OCSP) Configuration
     revocation.enforcement.enabled={{ .Values.federatorClient.config.revocationEnforcementEnabled }}
+    revocation.enforcement.failClosed={{ .Values.federatorClient.config.revocationEnforcementFailClosed }}
+    revocation.ocsp.path={{ .Values.federatorClient.config.revocationOcspPath }}
+    revocation.ocsp.requestTimeout={{ .Values.federatorClient.config.revocationOcspRequestTimeout }}
+    revocation.ocsp.requireNonce={{ .Values.federatorClient.config.revocationOcspRequireNonce }}
     revocation.ocsp.requireSignerEku={{ .Values.federatorClient.config.revocationOcspRequireSignerEku }}
+    revocation.ocsp.signerCommonName={{ .Values.federatorClient.config.revocationOcspSignerCommonName }}
+
+    # Revocation cache
+    revocation.cache.type={{ .Values.federatorClient.config.revocationCacheType }}
+    revocation.cache.ttl.seconds={{ .Values.federatorClient.config.revocationCacheTtlSeconds }}
+    revocation.cache.maxEntries={{ .Values.federatorClient.config.revocationCacheMaxEntries }}
+
+    # Revocation resilience (separate from management.node.resilience.*)
+    revocation.ocsp.resilience.retry.maxAttempts={{ .Values.federatorClient.config.revocationOcspResilienceRetryMaxAttempts }}
+    revocation.ocsp.resilience.retry.initialWait={{ .Values.federatorClient.config.revocationOcspResilienceRetryInitialWait }}
+    revocation.ocsp.resilience.retry.maxBackoff={{ .Values.federatorClient.config.revocationOcspResilienceRetryMaxBackoff }}
+    revocation.ocsp.resilience.circuitBreaker.failureRateThreshold={{ .Values.federatorClient.config.revocationOcspResilienceCircuitBreakerFailureRateThreshold }}
+    revocation.ocsp.resilience.circuitBreaker.slidingWindowSize={{ .Values.federatorClient.config.revocationOcspResilienceCircuitBreakerSlidingWindowSize }}
+    revocation.ocsp.resilience.circuitBreaker.waitDurationInOpenState={{ .Values.federatorClient.config.revocationOcspResilienceCircuitBreakerWaitDurationInOpenState }}
+
+    # Metrics
+    metrics.enabled={{ .Values.federatorClient.config.metricsEnabled }}
+    metrics.port={{ .Values.federatorClient.config.metricsPort }}
 
 {{- end }}

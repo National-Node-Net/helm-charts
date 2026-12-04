@@ -109,8 +109,31 @@ data:
     file.stream.chunk.size={{ .Values.federatorServer.config.fileStreamChunkSize | default 1000 }}
     {{- include "storage" . | nindent 4 }}
 
-    # Cert Revocation
-    revocation.enforcement.enabled={{ .Values.federatorServer.config.revocationEnforcementEnabled }}
-    revocation.ocsp.requireSignerEku={{ .Values.federatorServer.config.revocationOcspRequireSignerEku }}
+    # Revocation (OCSP) Configuration
+    revocation.enforcement.enabled={{ .Values.federatorServer.config.revocationEnforcementEnabled | default true }}
+    revocation.enforcement.failClosed={{ .Values.federatorServer.config.revocationEnforcementFailClosed | default true }}
+    revocation.ocsp.path={{ .Values.federatorServer.config.revocationOcspPath | default "/api/v1/certificate/ocsp" }}
+    revocation.ocsp.requestTimeout={{ .Values.federatorServer.config.revocationOcspRequestTimeout | default 2 }}
+    revocation.ocsp.requireNonce={{ .Values.federatorServer.config.revocationOcspRequireNonce | default true }}
+    revocation.ocsp.requireSignerEku={{ .Values.federatorServer.config.revocationOcspRequireSignerEku | default false }}
+    revocation.ocsp.signerCommonName={{ .Values.federatorServer.config.revocationOcspSignerCommonName | default "ocsp-signer.management-node" }}
+    
+    # Revocation cache
+    revocation.cache.type={{ .Values.federatorServer.config.revocationCacheType | default "memory" }}
+    revocation.cache.ttl.seconds={{ .Values.federatorServer.config.revocationCacheTtlSeconds | default 300 }}
+    revocation.cache.maxEntries={{ .Values.federatorServer.config.revocationCacheMaxEntries | default 10000 }}
+    
+    # Revocation resilience (separate from management.node.resilience.*)
+    revocation.ocsp.resilience.retry.maxAttempts={{ .Values.federatorServer.config.revocationOcspResilienceRetryMaxAttempts | default 2 }}
+    revocation.ocsp.resilience.retry.initialWait={{ .Values.federatorServer.config.revocationOcspResilienceRetryInitialWait | default "PT0.1S" }}
+    revocation.ocsp.resilience.retry.maxBackoff={{ .Values.federatorServer.config.revocationOcspResilienceRetryMaxBackoff | default "PT0.5S" }}
+    revocation.ocsp.resilience.circuitBreaker.failureRateThreshold={{ .Values.federatorServer.config.revocationOcspResilienceCircuitBreakerFailureRateThreshold | default 50 }}
+    revocation.ocsp.resilience.circuitBreaker.slidingWindowSize={{ .Values.federatorServer.config.revocationOcspResilienceCircuitBreakerSlidingWindowSize | default 10 }}
+    revocation.ocsp.resilience.circuitBreaker.waitDurationInOpenState={{ .Values.federatorServer.config.revocationOcspResilienceCircuitBreakerWaitDurationInOpenState | default "PT30S" }}
+    
+    # Metrics
+    metrics.enabled={{ .Values.federatorServer.config.metricsEnabled | default true }}
+    metrics.port={{ .Values.federatorServer.config.metricsPort | default 9464 }}
 
 {{- end }}
+
