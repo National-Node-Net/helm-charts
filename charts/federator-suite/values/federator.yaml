@@ -105,6 +105,32 @@ federatorServer:
     revocationEnforcementEnabled: true 
     revocationOcspRequireSignerEku: true
 
+    # Revocation (OCSP) configuration
+    revocationEnforcementEnabled: true
+    revocationEnforcementFailClosed: true
+    revocationOcspPath: "/api/v1/certificate/ocsp"
+    revocationOcspRequestTimeout: 2
+    revocationOcspRequireNonce: true
+    revocationOcspRequireSignerEku: false
+    revocationOcspSignerCommonName: "ocsp-signer.management-node"
+
+    # Revocation cache
+    revocationCacheType: "memory"
+    revocationCacheTtlSeconds: 300
+    revocationCacheMaxEntries: 10000
+
+    # Revocation resilience
+    revocationOcspResilienceRetryMaxAttempts: 2
+    revocationOcspResilienceRetryInitialWait: "PT0.1S"
+    revocationOcspResilienceRetryMaxBackoff: "PT0.5S"
+    revocationOcspResilienceCircuitBreakerFailureRateThreshold: 50
+    revocationOcspResilienceCircuitBreakerSlidingWindowSize: 10
+    revocationOcspResilienceCircuitBreakerWaitDurationInOpenState: "PT30S"
+
+    # Metrics
+    metricsEnabled: false # at this time we dont consume 
+    metricsPort: 9464
+
     # Client name (org identifier)
     clientName: ""
     
@@ -268,9 +294,31 @@ federatorClient:
     # Consumer group (org identifier)
     consumerGroup: ""
     
-    # revocation
+    # Revocation (OCSP) configuration
     revocationEnforcementEnabled: true
+    revocationEnforcementFailClosed: true
+    revocationOcspPath: "/api/v1/certificate/ocsp"
+    revocationOcspRequestTimeout: 2
+    revocationOcspRequireNonce: true
     revocationOcspRequireSignerEku: true
+    revocationOcspSignerCommonName: "ocsp-signer.management-node"
+
+    # Revocation cache
+    revocationCacheType: "memory"
+    revocationCacheTtlSeconds: 300
+    revocationCacheMaxEntries: 10000
+
+    # Revocation resilience
+    revocationOcspResilienceRetryMaxAttempts: 2
+    revocationOcspResilienceRetryInitialWait: "PT0.1S"
+    revocationOcspResilienceRetryMaxBackoff: "PT0.5S"
+    revocationOcspResilienceCircuitBreakerFailureRateThreshold: 50
+    revocationOcspResilienceCircuitBreakerSlidingWindowSize: 10
+    revocationOcspResilienceCircuitBreakerWaitDurationInOpenState: "PT30S"
+
+    # Metrics
+    metricsEnabled: true
+    metricsEnabled: false # at this time we dont consume 
 
     # File storage configuration
     storage:
