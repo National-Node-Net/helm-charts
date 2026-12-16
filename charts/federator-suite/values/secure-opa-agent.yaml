@@ -39,3 +39,4 @@ secureOpaAgent:
     issuerUrl: https://ia-idp.dev.ndtp.co.uk/realms/mng-node
     spcpUpstream: spcp.dev.ndtp.co.uk # dont add https
     spcpTlsName: spcp.dev.ndtp.co.uk
+    clientId: ""

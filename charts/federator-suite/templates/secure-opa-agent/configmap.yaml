@@ -7,10 +7,12 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{ include "federator-suite.labels" . | nindent 4 }}
-    app.kubernetes.io/component: secure-opa-allowPrivilegeEscalation
+    app.kubernetes.io/component: secure-opa-agent
 data:
   # Same Keycloak realm and URL as the management-node API and the control plane.
   ISSUER_URL: {{ .Values.secureOpaAgent.config.issuerUrl | quote }}
+  # ClientID that matches the calling federator
+  CLIENT_ID: {{ .Values.secureOpaAgent.config.clientId | quote }}
   # In-cluster address of the control plane (Service of DPAV-3482, HTTPS with client certificates).
   SPCP_UPSTREAM: {{ .Values.secureOpaAgent.config.spcpUpstream | quote }}
   # Name checked against the certificate of the control plane. Assumes the wildcard

@@ -56,15 +56,13 @@ spec:
           containerPort: 8282
           protocol: TCP
         envFrom:
-        # The environment supplies ISSUER_URL, CLIENT_ID, SPCP_UPSTREAM and SPCP_TLS_NAME.
+        # The ConfigMap supplies ISSUER_URL, CLIENT_ID, SPCP_UPSTREAM and SPCP_TLS_NAME.
         - configMapRef:
             name: {{ include "secureopa.name" . }}-config
         env:
         # users are not allowed to change these ( a TLS_P12_ALIAS change requires a new image build )
         - name: TLS_P12_ALIAS
           value: "federator"
-        - name: CLIENT_ID
-          value: SECURE_OPA_AGENT
         - name: TLS_P12
           value: /stores/keystore.p12
         - name: TLS_TRUSTSTORE_P12
@@ -73,7 +71,6 @@ spec:
           value: /discovery
         - name: PLAIN_HTTP_PORT
           value: "8090"
-
         - name: TLS_P12_PASSWORD
           valueFrom:
             secretKeyRef:
