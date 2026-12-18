@@ -142,3 +142,24 @@ defaults to context `dev`, namespace `helm-federator-suite-bcc`, pod
 `fs-bcc-vault-0`, and container `vault-setup`; override these with
 `KUBE_CONTEXT`, `KUBE_NAMESPACE`, `KUBE_POD`, and `KUBE_CONTAINER`.
 
+
+## Kubernetes Flux and Chart testing
+
+Once youve built and deployed a new image to have flux automatically pick it up and use it WITHOUT repackaging/pushing the helm chart
+add this to your .values file - you need the full block as extraContainers is a block replacement in the vault charts
+```
+  vault:
+      extraContainers:
+        - name: vault-setup
+          image: "537124944113.dkr.ecr.eu-west-2.amazonaws.com/n3-vault-init:1.0.1-20261130204655" # {"$imagepolicy": "flux-system:federator-suite-vault-init-image-policy"}
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: vault-init-config # dont change
+          volumeMounts:
+            - name: vault-policys
+              mountPath: /policys # dont change
+              readOnly: true
+``` 
+* Currently this is missing from the values files as the image is baked into the values.yaml and we dont override it as it changes infrequently
+* Once your happy with the new version update the federator-suite/values/images.values - with the image information and repackage/push the chart
