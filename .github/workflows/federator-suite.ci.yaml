@@ -35,6 +35,7 @@ env:
     -f values/secure-opa-agent.yaml
     -f values/federator.yaml
     -f values/istio.yaml
+    -f values/images.yaml
 
 jobs:
   check:
@@ -60,7 +61,7 @@ jobs:
       - name: Helm lint
         working-directory: ${{ env.CHART_DIR }}${{ env.PACKAGE_NAME }}
         run: |
-          helm lint . ${{ env.VALUES_FILES }}
+          helm lint . ${{ env.VALUES_FILES }} --set global.clusterType=eks
 
   release:
     name: Release
@@ -124,6 +125,7 @@ jobs:
             $VALUESPATH/secure-opa-agent.yaml \
             $VALUESPATH/federator.yaml \
             $VALUESPATH/istio.yaml \
+            $VALUESPATH/images.yaml \
             > $CHART_DIR$PACKAGE_NAME/values.yaml
     
       - name: Helm Package

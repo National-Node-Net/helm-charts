@@ -38,39 +38,6 @@ federatorServer:
 federatorClient:
   enabled: true
 
-# Secrets configuration (override in environment-specific secrets files)
-secrets:
-  create: true
-  certificates:
-    source: external
-    
-    # Option A: External/Pre-generated Certificates (default)
-    external:
-      truststoreJks: "<set-in-overrides>"
-      truststorePassword: "<set-in-overrides>"
-      serverKeystoreJks: "<set-in-overrides>"
-      serverKeystorePassword: "<set-in-overrides>"
-      clientKeystoreJks: "<set-in-overrides>"
-      clientKeystorePassword: "<set-in-overrides>"
-      existingSecrets:
-        federationCert: ""
-  
-  kafkaAuth:
-    securityProtocol: "<set-in-overrides>"
-    saslMechanism: "<set-in-overrides>"
-    username: "<set-in-overrides>"
-    password: "<set-in-overrides>"
-    jaasConfig: "<set-in-overrides>"  # Will be provided in overrides
-  idp:
-    clientId: "<set-in-overrides>"
-    jwksUrl: "<set-in-overrides>"
-    tokenUrl: "<set-in-overrides>"
-    mtlsEnabled: true
-    keystorePassword: "<set-in-overrides>"
-    truststorePassword: "<set-in-overrides>"
-  clientConnectionConfig:
-    content: '{"connections":[]}'
-
 # Service account base configuration
 serviceAccount:
   create: true

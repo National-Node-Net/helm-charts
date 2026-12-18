@@ -41,7 +41,7 @@ spec:
         {{- toYaml .Values.federatorServer.podSecurityContext | nindent 8 }}
       containers:
       - name: federator-server
-        image: "{{ .Values.federatorServer.image.repository }}:{{ .Values.federatorServer.image.tag }}"
+        image: {{ include "federator-suite.image" .Values.federatorServer.image | quote }}
         imagePullPolicy: {{ .Values.federatorServer.image.pullPolicy | default "IfNotPresent" }}
         ports:
         - name: http

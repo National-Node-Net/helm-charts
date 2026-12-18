@@ -10,24 +10,18 @@ help: ## Show this help message
 	@echo ""
 	@echo "Variables:"
 	@echo "  ENV                  environment: local, dev, or prod (default: local)"
-	@echo "  ORG                  organisation values file (default: bcc)"
 	@echo "  RELEASE_NAME         helm release name (default: federator-suite)"
-	@echo "  NAMESPACE            kubernetes namespace derived from the org values file"
+	@echo "  NAMESPACE            kubernetes namespace (dev: helm-ia-federation, local/prod: ia-federation)"
+	@echo "  VALUES_FILE          path to additional Helm values (required for dev/prod)"
+	@echo "  SECRETS_FILE         path to Helm secrets values (required for dev/prod deploy)"
+	@echo "  ORG                  organisation identifier for generate-certs (default: org1)"
 	@echo "  TYPE                 image registry type for image_pull_secrets (default: aws)"
 	@echo "  CREDS                registry credentials json for image_pull_secrets"
 	@echo ""
 	@echo "Examples:"
-	@echo "  make deploy-local ENV=local ORG=bcc"
-	@echo "  make image_pull_secrets ENV=local ORG=bcc TYPE=aws CREDS='{\"AWS_PROFILE\":\"dev\",\"AWS_REGION\":\"eu-west-2\"}'"
-	@echo "  make validate ENV=local ORG=bcc"
-	@echo "  make status ENV=local ORG=bcc"
-	@echo "  make healthcheck ENV=local ORG=bcc"
-	@echo "  make logs-client ENV=local ORG=bcc"
-	@echo "  make port-forward-all ENV=local ORG=bcc"
-	@echo "  make deploy ENV=dev ORG=bcc"
-	@echo "  make upgrade ENV=dev ORG=bcc"
-	@echo "  make uninstall-keep-data ENV=local ORG=bcc"
-	@echo "  make destroy-cluster ENV=local"
+	@echo "  make deploy-local"
+	@echo "  make validate"
+	@echo "  make deploy ENV=dev VALUES_FILE=/path/to/values.yaml SECRETS_FILE=/path/to/secrets.yaml"
 
 # ============================================
 # Configuration
@@ -35,7 +29,7 @@ help: ## Show this help message
 
 ENV ?= local
 RELEASE_NAME ?= federator-suite
-ORG ?= bcc
+ORG ?= org1
 CHART_PATH = .
 MAKESCRIPTS = scripts/make
 TYPE ?= aws
@@ -44,31 +38,27 @@ CREDS ?=
 COMPONENT_VALUES = -f values/common-values.yaml -f values/kafka.yaml -f values/valkey.yaml -f values/vault.yaml -f values/certificate-manager.yaml -f values/secure-opa-agent.yaml -f values/federator.yaml -f values/istio.yaml
 
 ifeq ($(ENV),local)
-VALUES_FILES = $(COMPONENT_VALUES) -f values/local/local.yml -f values/overrides/local/$(ORG).yaml
-NAMESPACE ?= $(shell grep 'namespace:' values/overrides/local/$(ORG).yaml 2>/dev/null | head -1 | awk '{print $$2}' || echo "ia-federation")
+LOCAL_VALUES = -f values/local/local.yml
+NAMESPACE ?= ia-federation
 else ifeq ($(ENV),dev)
-VALUES_FILES = $(COMPONENT_VALUES) -f values/overrides/dev/$(ORG).yaml
-SECRETS_FILE = values/overrides/dev/secrets/$(ORG)-secrets.yaml
-NAMESPACE ?= $(shell grep 'namespace:' values/overrides/dev/$(ORG).yaml 2>/dev/null | head -1 | awk '{print $$2}' || echo "helm-ia-federation")
+NAMESPACE ?= helm-ia-federation
 else ifeq ($(ENV),prod)
-VALUES_FILES = $(COMPONENT_VALUES) -f values/overrides/prod/$(ORG).yaml
-SECRETS_FILE = values/overrides/prod/secrets/$(ORG)-secrets.yaml
-NAMESPACE ?= $(shell grep 'namespace:' values/overrides/prod/$(ORG).yaml 2>/dev/null | head -1 | awk '{print $$2}' || echo "ia-federation")
+NAMESPACE ?= ia-federation
 else
 $(error Unknown environment: $(ENV). Valid: local, dev, prod)
 endif
 
-ifneq (,$(wildcard $(SECRETS_FILE)))
-VALUES_FILES += -f $(SECRETS_FILE)
-endif
+VALUES_FILES = $(COMPONENT_VALUES) $(LOCAL_VALUES) \
+	$(if $(strip $(VALUES_FILE)),-f "$(VALUES_FILE)") \
+	$(if $(strip $(SECRETS_FILE)),-f "$(SECRETS_FILE)")
 
 # ============================================
 # Deploy
 # ============================================
 
 .PHONY: deploy
-deploy: ## Deploy federator suite (ENV=local|dev|prod ORG=bcc|env|heg)
-	@echo "==> Deploying to $(ENV) (ORG=$(ORG), NS=$(NAMESPACE))..."
+deploy: ## Deploy Federator Suite (ENV=local|dev|prod)
+	@echo "==> Deploying to $(ENV) (NS=$(NAMESPACE))..."
 	@$(MAKE) pre-deploy-check
 	@$(MAKE) setup_cluster
 	@$(MAKE) build_deps
@@ -88,13 +78,12 @@ endif
 	@echo "==> Deployment complete!"
 
 .PHONY: deploy-local
-deploy-local: ENV=local
-deploy-local: ## Deploy to local Kind cluster (ORG=bcc|env|heg)
-	@$(MAKE) deploy
+deploy-local: ## Deploy to local Kind cluster
+	@$(MAKE) deploy ENV=local
 
 .PHONY: upgrade
-upgrade: ## Fast helm upgrade without checks (for iterative dev)
-	@echo "==> Upgrading $(RELEASE_NAME) in $(NAMESPACE) ($(ENV)/$(ORG))..."
+upgrade: _check-values ## Fast Helm upgrade (for iterative dev)
+	@echo "==> Upgrading $(RELEASE_NAME) in $(NAMESPACE) ($(ENV))..."
 	@kubectl delete configmap federator-server-properties federator-client-properties -n $(NAMESPACE) 2>/dev/null || true
 	@helm upgrade $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES)
 	@echo "==> Upgrade complete!"
@@ -128,7 +117,7 @@ build_deps:
 	@bash $(MAKESCRIPTS)/build_deps.sh
 
 .PHONY: install_strimzio
-install_strimzio: ## Install or verify the Strimzi prerequisite when bundled Kafka is enabled
+install_strimzio: _check-values ## Install or verify the Strimzi prerequisite when bundled Kafka is enabled
 	@# Only install Strimzi when the resolved chart creates bundled Kafka resources.
 	@if helm template $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES) 2>/dev/null | grep -q 'apiVersion: kafka.strimzi.io/v1'; then \
 		bash $(MAKESCRIPTS)/install_strimzio.sh; \
@@ -145,7 +134,7 @@ image_pull_secrets: ## Create or refresh a registry image-pull Secret
 	@bash $(MAKESCRIPTS)/image_pull_secrets.sh "$(NAMESPACE)" "$(TYPE)" '$(CREDS)'
 
 .PHONY: _istio-inject-if-enabled
-_istio-inject-if-enabled:
+_istio-inject-if-enabled: _check-values
 	@ISTIO_ENABLED=$$(helm template $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES) 2>/dev/null | \
 	grep -B2 "kind: Gateway" | grep -q "networking.istio.io" && echo "true" || echo "false"); \
 	if [ "$$ISTIO_ENABLED" = "true" ]; then \
@@ -167,25 +156,18 @@ _verify:
 # ============================================
 
 .PHONY: validate
-validate: ## Validate configuration before deployment
-	@echo "==> Validating ($(ENV)/$(ORG)/$(NAMESPACE))..."
-	@test -f values/common-values.yaml || (echo "ERROR: values/common-values.yaml not found" && exit 1)
-	@test -f values/kafka.yaml || (echo "ERROR: values/kafka.yaml not found" && exit 1)
-	@test -f values/valkey.yaml || (echo "ERROR: values/valkey.yaml not found" && exit 1)
-	@test -f values/vault.yaml || (echo "ERROR: values/vault.yaml not found" && exit 1)
-	@test -f values/certificate-manager.yaml || (echo "ERROR: values/certificate-manager.yaml not found" && exit 1)
-	@test -f values/secure-opa-agent.yaml || (echo "ERROR: values/secure-opa-agent.yaml not found" && exit 1)
-	@test -f values/federator.yaml || (echo "ERROR: values/federator.yaml not found" && exit 1)
-ifeq ($(ENV),local)
-	@test -f values/local/local.yml || (echo "ERROR: values/local/local.yml not found" && exit 1)
-	@test -f values/overrides/local/$(ORG).yaml || (echo "ERROR: values/overrides/local/$(ORG).yaml not found" && exit 1)
-else
-	@test -f values/overrides/$(ENV)/$(ORG).yaml || (echo "ERROR: values/overrides/$(ENV)/$(ORG).yaml not found" && exit 1)
-	@test -f $(SECRETS_FILE) || (echo "ERROR: $(SECRETS_FILE) not found" && exit 1)
-endif
-	@echo "  Required files present"
-	@helm lint $(CHART_PATH) $(VALUES_FILES) 2>&1 | tail -1
+validate: _check-values check-secrets ## Validate configuration before deployment
+	@echo "==> Validating ($(ENV)/$(NAMESPACE))..."
+	@helm lint $(CHART_PATH) $(VALUES_FILES)
 	@echo "  Validation passed"
+
+.PHONY: _check-values
+_check-values:
+ifneq ($(ENV),local)
+	@test -n "$(VALUES_FILE)" || (echo "ERROR: Set VALUES_FILE for ENV=$(ENV)" >&2 && exit 1)
+endif
+	@if [ -n "$(VALUES_FILE)" ]; then test -f "$(VALUES_FILE)" || (echo "ERROR: $(VALUES_FILE) not found" >&2 && exit 1); fi
+	@if [ -n "$(SECRETS_FILE)" ]; then test -f "$(SECRETS_FILE)" || (echo "ERROR: $(SECRETS_FILE) not found" >&2 && exit 1); fi
 
 .PHONY: check-cluster
 check-cluster: ## Check cluster connectivity
@@ -212,8 +194,9 @@ check-secrets: ## Verify dev or prod secrets file exists
 	@if [ "$(ENV)" = local ]; then \
 		echo "  Vault provides local runtime certificates"; \
 	else \
+		test -n "$(SECRETS_FILE)" || { echo "ERROR: Set SECRETS_FILE for ENV=$(ENV)" >&2; exit 1; }; \
 		echo "==> Checking: $(SECRETS_FILE)"; \
-		test -f "$(SECRETS_FILE)" || (echo "ERROR: Secrets file not found" && exit 1); \
+		test -f "$(SECRETS_FILE)" || { echo "ERROR: $(SECRETS_FILE) not found" >&2; exit 1; }; \
 		grep -q "truststoreJks:" "$(SECRETS_FILE)" || echo "  ⚠ truststoreJks not found"; \
 		grep -q "serverKeystoreJks:" "$(SECRETS_FILE)" || echo "  ⚠ serverKeystoreJks not found"; \
 		grep -q "clientKeystoreJks:" "$(SECRETS_FILE)" || echo "  ⚠ clientKeystoreJks not found"; \
@@ -221,29 +204,29 @@ check-secrets: ## Verify dev or prod secrets file exists
 	fi
 
 .PHONY: pre-deploy-check
-pre-deploy-check: validate check-cluster check-secrets ## Run all pre-deployment checks
+pre-deploy-check: validate check-cluster ## Run all pre-deployment checks
 	@echo "==> Pre-deploy checks passed"
 
 .PHONY: test
 test: test-render lint ## Run all tests
 
 .PHONY: test-render
-test-render: ## Test template rendering
+test-render: _check-values ## Test template rendering
 	@echo "==> Rendering templates..."
-	@helm template test-$(ORG) $(CHART_PATH) $(VALUES_FILES) --namespace $(NAMESPACE) --debug 2>&1 | head -50
+	@helm template $(RELEASE_NAME) $(CHART_PATH) $(VALUES_FILES) --namespace $(NAMESPACE) >/dev/null
 	@echo "==> Render successful"
 
 .PHONY: lint
-lint: ## Helm lint
+lint: _check-values ## Helm lint
 	@helm lint $(CHART_PATH) $(VALUES_FILES)
 
 .PHONY: template
-template: ## Render full manifests to stdout
+template: _check-values ## Render full manifests to stdout
 	@helm template $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES)
 
 .PHONY: debug
-debug: ## Show resolved values and rendered templates
-	@echo "ENV=$(ENV) ORG=$(ORG) NS=$(NAMESPACE) RELEASE=$(RELEASE_NAME)"
+debug: _check-values ## Show resolved values and rendered templates
+	@echo "ENV=$(ENV) NS=$(NAMESPACE) RELEASE=$(RELEASE_NAME)"
 	@echo "VALUES: $(VALUES_FILES)"
 	@echo ""
 	@helm template $(RELEASE_NAME) $(CHART_PATH) -n $(NAMESPACE) $(VALUES_FILES) --debug
@@ -342,7 +325,7 @@ istio-status: ## Check Istio status
 
 .PHONY: generate-certs
 generate-certs: ## Generate local mTLS certificates (ORG=org1)
-	@./scripts/generate-certs.sh $(ORG)
+	@./scripts/generate-certs.sh "$(ORG)" "$(SECRETS_FILE)"
 
 # ============================================
 # Vault Operations

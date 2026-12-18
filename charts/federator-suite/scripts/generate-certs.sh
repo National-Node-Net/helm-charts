@@ -21,13 +21,13 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # Configuration
 # ============================================
 ORG="${1:-LOCAL}"
-SECRETS_FILE="${2:-${ROOT_DIR}/values/overrides/local/bcc.secrets.json}"
+SECRETS_FILE="${2:-${ROOT_DIR}/values/local/bcc.secrets.json}"
 
 CERTS_DIR="${ROOT_DIR}/certs/${ORG}"
 VALIDITY_DAYS=365
 KEY_SIZE=2048
 
-# Passwords are loaded from the overrides secrets file (not hardcoded)
+# Passwords are loaded from the supplied secrets file.
 CA_PASSWORD=""
 SERVER_KEYSTORE_PASSWORD=""
 SERVER_P12_PASSWORD=""
@@ -293,7 +293,7 @@ main() {
     # Check dependencies
     check_dependencies
 
-    # Load passwords from the overrides secrets file
+    # Load passwords from the secrets file.
     load_passwords_from_secrets
     
     # Create output directory

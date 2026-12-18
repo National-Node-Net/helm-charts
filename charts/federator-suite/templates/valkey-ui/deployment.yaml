@@ -32,7 +32,7 @@ spec:
       restartPolicy: Always
       containers:
       - name: valkey-ui
-        image: "{{ .Values.valkey.ui.image.repository }}:{{ .Values.valkey.ui.image.tag }}"
+        image: {{ include "federator-suite.image" .Values.valkey.ui.image | quote }}
         imagePullPolicy: {{ .Values.valkey.ui.image.pullPolicy | default "IfNotPresent" }}
         securityContext:
           allowPrivilegeEscalation: false

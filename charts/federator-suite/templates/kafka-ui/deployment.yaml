@@ -26,7 +26,7 @@ spec:
       restartPolicy: Always
       containers:
       - name: kafka-ui
-        image: "{{ .Values.kafka.ui.image.repository }}:{{ .Values.kafka.ui.image.tag }}"
+        image: {{ include "federator-suite.image" .Values.kafka.ui.image | quote }}
         imagePullPolicy: {{ .Values.kafka.ui.image.pullPolicy | default "IfNotPresent" }}
         ports:
           - name: http

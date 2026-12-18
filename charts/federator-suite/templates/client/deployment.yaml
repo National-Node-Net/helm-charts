@@ -41,7 +41,7 @@ spec:
         {{- toYaml .Values.federatorClient.podSecurityContext | nindent 8 }}
       containers:
       - name: federator-client
-        image: "{{ .Values.federatorClient.image.repository }}:{{ .Values.federatorClient.image.tag }}"
+        image: {{ include "federator-suite.image" .Values.federatorClient.image | quote }}
         imagePullPolicy: {{ .Values.federatorClient.image.pullPolicy | default "IfNotPresent" }}
         ports:
         - name: http
