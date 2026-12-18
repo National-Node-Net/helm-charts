@@ -61,7 +61,7 @@ jobs:
       - name: Helm lint
         working-directory: ${{ env.CHART_DIR }}${{ env.PACKAGE_NAME }}
         run: |
-          helm lint . ${{ env.VALUES_FILES }}
+          helm lint . ${{ env.VALUES_FILES }} --set global.clusterType=eks
 
   release:
     name: Release

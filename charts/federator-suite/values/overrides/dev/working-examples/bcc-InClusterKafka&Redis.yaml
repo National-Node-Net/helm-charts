@@ -8,6 +8,9 @@ global:
   orgName: bcc
   orgPrefix: bcc
   namespace: helm-ia-federation  # Namespace must already exist in EKS cluster
+  # Management Node - AWS Dev
+  managementNode:
+    baseUrl: "https://ia-management-node.dev.ndtp.co.uk"
 
 # In-cluster Kafka for EKS (mirrors local footprint)
 kafka:
@@ -145,10 +148,6 @@ serviceMesh:
         - ia-federation-org2
         - istio-ingress
         - ia-management-node
-
-# Management Node - AWS Dev
-managementNode:
-  baseUrl: "https://ia-management-node.dev.ndtp.co.uk"
 
 # BCC-specific secrets (defined in secrets/bcc-secrets.yaml)
 secrets:
