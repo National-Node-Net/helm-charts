@@ -78,11 +78,11 @@ Port Forwarding:
 
   Start all port forwards:
 {{- if eq .Values.global.environment "dev" }}
-    make port-forward-all ENV=dev ORG={{ .Values.global.orgName }}
+    make port-forward-all ENV=dev NAMESPACE={{ .Release.Namespace }}
 {{- else if eq .Values.global.environment "prod" }}
-    make port-forward-all ENV=prod ORG={{ .Values.global.orgName }}
+    make port-forward-all ENV=prod NAMESPACE={{ .Release.Namespace }}
 {{- else }}
-    make port-forward-all ORG={{ .Values.global.orgName }}
+    make port-forward-all NAMESPACE={{ .Release.Namespace }}
 {{- end }}
 
   This will make available:
@@ -105,11 +105,11 @@ VERIFICATION COMMANDS
 
 Health Check:
 {{- if eq .Values.global.environment "dev" }}
-  make healthcheck ENV=dev ORG={{ .Values.global.orgName }}
+  make healthcheck ENV=dev NAMESPACE={{ .Release.Namespace }}
 {{- else if eq .Values.global.environment "prod" }}
-  make healthcheck ENV=prod ORG={{ .Values.global.orgName }}
+  make healthcheck ENV=prod NAMESPACE={{ .Release.Namespace }}
 {{- else }}
-  make healthcheck ORG={{ .Values.global.orgName }}
+  make healthcheck NAMESPACE={{ .Release.Namespace }}
 {{- end }}
 
 View Logs:
@@ -198,12 +198,9 @@ helm upgrade {{ .Release.Name }} . -n {{ .Release.Namespace }} \\
   -f values/istio.yaml \\
 {{- if eq .Values.global.environment "local" }}
   -f values/local/local.yml
-{{- else if eq .Values.global.environment "dev" }}
-  -f values/overrides/dev/{{ .Values.global.orgName }}.yaml \\
-  -f values/overrides/dev/secrets/{{ .Values.global.orgName }}-secrets.yaml
-{{- else if eq .Values.global.environment "prod" }}
-  -f values/overrides/prod/{{ .Values.global.orgName }}.yaml \\
-  -f values/overrides/prod/secrets/{{ .Values.global.orgName }}-secrets.yaml
+{{- else }}
+  -f /path/to/values.yaml \\
+  -f /path/to/secrets.yaml
 {{- end }}
 
 # Uninstall release

@@ -17,19 +17,21 @@ Helm chart for deploying Federator Suite to local KIND and cloud Kubernetes (EKS
 ### Local (KIND)
 
 ```bash
-make deploy-local ORG=bcc
+make deploy-local
 ```
 
 ### Dev (EKS / AKS / GKE)
 
+For a manual cloud deployment, supply your environment and secrets files. Set `NAMESPACE` if your release uses a different namespace.
+
 ```bash
-make deploy ENV=dev ORG=bcc
+make deploy ENV=dev VALUES_FILE=/path/to/values.yaml SECRETS_FILE=/path/to/secrets.yaml
 ```
 
 ### Iterative Update
 
 ```bash
-make upgrade ENV=dev ORG=bcc
+make upgrade ENV=dev VALUES_FILE=/path/to/values.yaml SECRETS_FILE=/path/to/secrets.yaml
 ```
 
 ## Directory Structure
@@ -72,13 +74,10 @@ federator-suite/
 │   ├── valkey.yaml               # Valkey defaults + external toggle
 │   ├── vault.yaml                # Vault defaults (HA Raft, auto-unseal, dev mode)
 │   ├── certificate-manager.yaml  # Certificate manager defaults
-│   ├── opa.yaml                  # OPA PDP defaults (standalone Deployment, not a sidecar)
+│   ├── secure-opa-agent.yaml     # Secure OPA Agent defaults
 │   ├── federator.yaml          # Server/client defaults
 │   ├── istio.yaml              # Istio defaults
-│   └── overrides/
-│       ├── local/              # KIND overlays (local.yaml, bcc.yaml, secrets.yaml, …)
-│       ├── dev/                # Dev overlays  (bcc.yaml, env.yaml, secrets/…)
-│       └── prod/               # Prod overlays (secrets/…)
+│   └── local/                   # Shared KIND configuration (local.yml)
 └── charts/                     # Vendored dependency charts (valkey, vault)
 ```
 
@@ -97,42 +96,42 @@ federator-suite/
 | `kafka.ui.enabled` | `false` | Deploy Kafka UI |
 | `valkey.ui.enabled` | `false` | Deploy Valkey UI |
 
-Each org override file (e.g. `dev/bcc.yaml`) is self-contained — cloud config, org settings, annotations, storage, and connection details in one file.
-
 ## Values Precedence
 
-Helm applies files left to right; last file wins. Order used by the Makefile:
+The Makefile passes values to Helm in this order. Later files take precedence.
 
-1. `values/common-values.yaml` → `kafka.yaml` → `valkey.yaml` → `vault.yaml` → `certificate-manager.yaml` → `opa.yaml` → `federator.yaml` → `istio.yaml`
-2. Environment override (`values/overrides/{env}/{org}.yaml`)
-3. Secrets file (`values/overrides/{env}/secrets/{org}-secrets.yaml`)
-4. CLI `--set` flags (highest priority)
+1. Component defaults in `values/`.
+2. `values/local/local.yml` for KIND.
+3. `VALUES_FILE`, if supplied. For manual dev and prod deployments, it must contain the target environment and organisation configuration.
+4. `SECRETS_FILE`, if supplied. The dev and prod pre-deployment checks require it.
 
 Dependencies (local Valkey/Vault subcharts) are built automatically by `make deploy*`. When the resolved values use bundled Kafka, deployment also installs or verifies the Strimzi operator and waits for its CRDs before installing the suite chart. Deployment always installs or verifies the Vault Secrets Operator prerequisite. Set `STRIMZI_VERSION` or `VSO_VERSION` to pin an operator chart version if required.
 
 ## Make Commands
 
+The chart commands below use local values by default. To run them against cloud configuration, pass `ENV`, `VALUES_FILE`, and any required `SECRETS_FILE` as in the dev example above.
+
 | Command | Purpose |
 |---|---|
 | **Deploy** | |
-| `make deploy ENV=dev ORG=bcc` | Full deploy with pre-checks |
-| `make deploy-local ORG=bcc` | Deploy to local KIND cluster |
-| `make upgrade ENV=dev ORG=bcc` | Fast Helm upgrade (no pre-checks) |
+| `make deploy ENV=dev VALUES_FILE=/path/to/values.yaml SECRETS_FILE=/path/to/secrets.yaml` | Full deploy with pre-checks |
+| `make deploy-local` | Deploy to local KIND cluster |
+| `make upgrade ENV=dev VALUES_FILE=/path/to/values.yaml SECRETS_FILE=/path/to/secrets.yaml` | Fast Helm upgrade (no pre-checks) |
 | **Validation** | |
-| `make pre-deploy-check ENV=dev ORG=bcc` | Run all pre-deploy checks |
-| `make validate ENV=dev ORG=bcc` | Validate config files + lint |
-| `make check-cluster ENV=dev ORG=bcc` | Check cluster connectivity |
-| `make check-secrets ENV=dev ORG=bcc` | Verify secrets file exists |
-| `make image_pull_secrets ORG=bcc` | Create or refresh a registry image-pull Secret |
+| `make pre-deploy-check` | Run all pre-deploy checks |
+| `make validate` | Validate config files + lint |
+| `make check-cluster` | Check cluster connectivity |
+| `make check-secrets ENV=dev SECRETS_FILE=/path/to/secrets.yaml` | Verify secrets file exists |
+| `make image_pull_secrets` | Create or refresh a registry image-pull Secret |
 | **Testing** | |
-| `make test ENV=dev ORG=bcc` | Run test-render + lint |
-| `make test-render ENV=dev ORG=bcc` | Render templates, catch issues early |
-| `make lint ENV=dev ORG=bcc` | Helm lint |
-| `make template ENV=dev ORG=bcc` | Render full manifests to stdout |
-| `make debug ENV=dev ORG=bcc` | Show resolved values + rendered templates |
+| `make test` | Run test-render + lint |
+| `make test-render` | Render templates, catch issues early |
+| `make lint` | Helm lint |
+| `make template` | Render full manifests to stdout |
+| `make debug` | Show resolved values + rendered templates |
 | **Status & Health** | |
-| `make status ENV=dev ORG=bcc` | Show all pods, services, PVCs, jobs |
-| `make healthcheck ENV=dev ORG=bcc` | Pod readiness + process checks + error scan |
+| `make status ENV=dev` | Show all pods, services, PVCs, jobs |
+| `make healthcheck ENV=dev` | Pod readiness + process checks + error scan |
 | **Logs** | |
 | `make logs-server` | Tail federator-server logs |
 | `make logs-client` | Tail federator-client logs |
@@ -143,14 +142,14 @@ Dependencies (local Valkey/Vault subcharts) are built automatically by `make dep
 | `make stop-port-forwards` | Kill all port forwards |
 | `make port-forward-status` | Show active port forwards |
 | **Istio** | |
-| `make istio-enable ENV=dev ORG=bcc` | Enable Istio injection on namespace |
-| `make istio-disable ENV=dev ORG=bcc` | Disable Istio injection on namespace |
-| `make istio-status ENV=dev ORG=bcc` | Check Istio injection, sidecars, resources |
+| `make istio-enable ENV=dev` | Enable Istio injection on namespace |
+| `make istio-disable ENV=dev` | Disable Istio injection on namespace |
+| `make istio-status ENV=dev` | Check Istio injection, sidecars, resources |
 | **Certificates** | |
 | `make generate-certs ORG=org1` | Generate local mTLS certificates |
 | **Cleanup** | |
-| `make uninstall ENV=dev ORG=bcc` | Uninstall release + delete PVCs |
-| `make uninstall-keep-data ENV=dev ORG=bcc` | Uninstall release, keep PVCs |
+| `make uninstall ENV=dev` | Uninstall release + delete PVCs |
+| `make uninstall-keep-data ENV=dev` | Uninstall release, keep PVCs |
 | `make destroy-cluster` | Delete KIND cluster (local only) |
 | `make clean` | Clean generated files (Chart.lock, certs) |
 | `make clean-all ENV=local` | Uninstall + destroy cluster + clean |
@@ -168,18 +167,18 @@ Additional for local KIND:
 
 ```bash
 ./scripts/check-prereqs.sh        # 1. Verify tools
-make deploy-local ORG=bcc         # 2. Deploy
-make healthcheck ORG=bcc          # 3. Verify
+make deploy-local         # 2. Deploy
+make healthcheck          # 3. Verify
 ```
 
 ### Secrets
 
-Secret files are git-ignored. For dev/prod, prefer cloud secret managers synced via CSI driver over Helm-managed secrets.
+Keep secrets files outside the repo. If you use the local certificate generator, supply `SECRETS_FILE` or place its input in the ignored `values/local/bcc.secrets.json`.
 
 ## Troubleshooting
 
 ```bash
-make healthcheck ENV=dev ORG=bcc                                        # Pod/service/process/log check
+make healthcheck ENV=dev                                        # Pod/service/process/log check
 kubectl logs -l app=federator-server -n helm-ia-federation --tail=100   # Server logs
 kubectl logs -l app=federator-client -n helm-ia-federation --tail=100   # Client logs
 kubectl get pods -n helm-ia-federation                                  # Pod status
