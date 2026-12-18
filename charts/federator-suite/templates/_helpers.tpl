@@ -6,36 +6,6 @@ Expand the name of the chart.
 {{- end }}
 
 {{/*
-Determine if Kafka subchart should be enabled (inverse of external flag)
-*/}}
-{{- define "federator-suite.kafka.enabled" -}}
-{{- not .Values.kafka.external }}
-{{- end }}
-
-{{/*
-Determine if Valkey subchart should be enabled (inverse of external flag)
-*/}}
-{{- define "federator-suite.valkey.enabled" -}}
-{{- not .Values.valkey.external }}
-{{- end }}
-
-{{/*
-Create a default fully qualified app name.
-*/}}
-{{- define "federator-suite.fullname" -}}
-{{- if .Values.fullnameOverride }}
-{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
-{{- else }}
-{{- $name := default .Chart.Name .Values.nameOverride }}
-{{- if contains $name .Release.Name }}
-{{- .Release.Name | trunc 63 | trimSuffix "-" }}
-{{- else }}
-{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}
-{{- end }}
-{{- end }}
-{{- end }}
-
-{{/*
 Create chart name and version as used by the chart label.
 */}}
 {{- define "federator-suite.chart" -}}
@@ -91,62 +61,10 @@ app.kubernetes.io/component: client
 {{- end }}
 
 {{/*
-Service account name for server
-*/}}
-{{- define "federator-suite.server.serviceAccountName" -}}
-{{- if .Values.federatorServer.serviceAccount.create }}
-{{- default (printf "%s-federator-server" .Release.Name) .Values.federatorServer.serviceAccount.name }}
-{{- else }}
-{{- default "default" .Values.federatorServer.serviceAccount.name }}
-{{- end }}
-{{- end }}
-
-{{/*
-Service account name for client
-*/}}
-{{- define "federator-suite.client.serviceAccountName" -}}
-{{- if .Values.federatorClient.serviceAccount.create }}
-{{- default (printf "%s-federator-client" .Release.Name) .Values.federatorClient.serviceAccount.name }}
-{{- else }}
-{{- default "default" .Values.federatorClient.serviceAccount.name }}
-{{- end }}
-{{- end }}
-
-{{/*
 Server full name (with release prefix for multi-org)
 */}}
 {{- define "federator-suite.server.fullname" -}}
 {{- printf "%s-federator-server" .Release.Name }}
-{{- end }}
-
-{{/*
-Client full name (with release prefix for multi-org)
-*/}}
-{{- define "federator-suite.client.fullname" -}}
-{{- printf "%s-federator-client" .Release.Name }}
-{{- end }}
-
-{{/*
-Generic resource name helper (with release prefix)
-*/}}
-{{- define "federator-suite.resourceName" -}}
-{{- $name := . }}
-{{- printf "%s-%s" $.Release.Name $name }}
-{{- end }}
-
-
-
-
-
-{{/*
-Image pull policy helper
-*/}}
-{{- define "federator-suite.imagePullPolicy" -}}
-{{- if eq .Values.global.environment "local" }}
-{{- "Never" }}
-{{- else }}
-{{- "IfNotPresent" }}
-{{- end }}
 {{- end }}
 
 {{/*
@@ -157,28 +75,6 @@ Istio sidecar annotation
 sidecar.istio.io/inject: "true"
 {{- else }}
 sidecar.istio.io/inject: "false"
-{{- end }}
-{{- end }}
-
-{{/*
-Generate org prefix for topic names
-*/}}
-{{- define "federator-suite.orgPrefix" -}}
-{{- if .Values.global.orgPrefix }}
-{{- .Values.global.orgPrefix }}
-{{- else }}
-{{- .Values.global.orgName | lower }}
-{{- end }}
-{{- end }}
-
-{{/*
-Kafka topic prefix (for Deprecated topics)
-*/}}
-{{- define "federator-suite.kafkaTopicPrefix" -}}
-{{- if .Values.federatorServer.config.kafkaTopicPrefix }}
-{{- .Values.federatorServer.config.kafkaTopicPrefix }}
-{{- else }}
-{{- printf "Deprecated%s" (.Values.global.orgName | upper) }}
 {{- end }}
 {{- end }}
 
@@ -222,14 +118,6 @@ Returns the HTTP address of the Vault leader within the cluster.
 {{- end }}
 
 {{/*
-Vault any-pod address (plain ClusterIP — routes to all pods, works before init)
-Use this for pre-initialisation operations where vault-active has no endpoints.
-*/}}
-{{- define "federator-suite.vault.any.addr" -}}
-{{- printf "http://%s-vault.%s.svc.cluster.local:8200" .Release.Name .Release.Namespace }}
-{{- end }}
-
-{{/*
 Vault service account name
 */}}
 {{- define "federator-suite.vault.serviceAccountName" -}}
@@ -239,32 +127,6 @@ Vault service account name
 {{- printf "%s-vault-sa" .Release.Name }}
 {{- end }}
 {{- end }}
-
-{{/* ======================================================================
-     Certificate Manager Helpers
-     ====================================================================== */}}
-
-{{/*
-Certificate manager full name
-*/}}
-{{- define "federator-suite.certificateManager.fullname" -}}
-{{- printf "%s-certificate-manager" .Release.Name }}
-{{- end }}
-
-{{/*
-Certificate manager service account name
-*/}}
-{{- define "federator-suite.certificateManager.serviceAccountName" -}}
-{{- if .Values.certificateManager.serviceAccount.name }}
-{{- .Values.certificateManager.serviceAccount.name }}
-{{- else }}
-{{- printf "%s-certificate-manager" .Release.Name }}
-{{- end }}
-{{- end }}
-
-
-
-
 
 {{- define "federator-suite.image" -}}
 {{ .repository }}:{{ .tag }}{{ with .digest }}@{{ . }}{{ end }}
