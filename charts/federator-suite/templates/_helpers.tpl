@@ -261,3 +261,11 @@ Certificate manager service account name
 {{- printf "%s-certificate-manager" .Release.Name }}
 {{- end }}
 {{- end }}
+
+
+
+
+
+{{- define "federator-suite.image" -}}
+{{ .repository }}:{{ .tag }}{{ with .digest }}@{{ . }}{{ end }}
+{{- end -}}

@@ -42,7 +42,7 @@ spec:
         {{- toYaml .Values.secureOpaAgent.podSecurityContext | nindent 8 }}     
       containers:
       - name: secure-opa-agent
-        image: "{{ .Values.secureOpaAgent.image.repository }}:{{ .Values.secureOpaAgent.image.tag }}"
+        image: {{ include "federator-suite.image" .Values.secureOpaAgent.image | quote }}
         imagePullPolicy: {{ .Values.secureOpaAgent.image.pullPolicy | default "IfNotPresent" }}
         ports:
         - name: https

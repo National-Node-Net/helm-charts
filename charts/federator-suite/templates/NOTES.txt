@@ -152,7 +152,7 @@ Vault:
   {{- end }}
 
 Certificate Manager:
-  Image:    {{ .Values.certificateManager.image.repository }}:{{ .Values.certificateManager.image.tag }}
+  Image:    {{ include "certificateManager.image" .Values.certificateManager.image }}
   Schedule: {{ .Values.certificateManager.config.cert.scheduleCron | default "0 0 2 * * ?" }}
   Output:   {{ .Values.certificateManager.config.cert.outputDir | default "/certs" }}
   Storage:  pod-local ephemeral volume (/certs)

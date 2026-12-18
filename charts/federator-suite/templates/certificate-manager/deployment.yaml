@@ -58,7 +58,7 @@ spec:
       {{- end }}
       containers:
       - name: certificate-manager
-        image: "{{ .Values.certificateManager.image.repository }}:{{ .Values.certificateManager.image.tag }}"
+        image: {{ include "federator-suite.image" .Values.certificateManager.image | quote }}
         imagePullPolicy: {{ .Values.certificateManager.image.pullPolicy | default "IfNotPresent" }}
         envFrom:
         - configMapRef:
