@@ -86,12 +86,9 @@ sidecar.istio.io/inject: "false"
 Cloud provider — derived from global.clusterType or explicit vault.cloudProvider.
 Mapping: eks → aws, aks → azure, gke → gcp.
 Explicit vault.cloudProvider always wins if set.
-Returns empty string when vault.devMode is true (local/KIND deployment).
 */}}
 {{- define "federator-suite.cloudProvider" -}}
-{{- if .Values.vault.devMode -}}
-{{- /* devMode: no cloud provider needed */ -}}
-{{- else if .Values.vault.cloudProvider }}
+{{- if .Values.vault.cloudProvider }}
 {{- .Values.vault.cloudProvider }}
 {{- else }}
 {{- $ct := .Values.global.clusterType | default "" }}
@@ -99,7 +96,7 @@ Returns empty string when vault.devMode is true (local/KIND deployment).
 {{- else if eq $ct "aks" }}azure
 {{- else if eq $ct "gke" }}gcp
 {{- else }}
-{{- fail (printf "ERROR: Cannot determine cloud provider from global.clusterType '%s' — expected: eks, aks, or gke. Set vault.cloudProvider explicitly or enable vault.devMode for local deployment." $ct) }}
+{{- fail (printf "ERROR: Cannot determine cloud provider from global.clusterType '%s' — expected: eks, aks, or gke. Set vault.cloudProvider explicitly or set vault.cloudProvider=local for KIND." $ct) }}
 {{- end }}
 {{- end }}
 {{- end }}

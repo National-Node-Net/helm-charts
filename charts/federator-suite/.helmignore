@@ -27,7 +27,6 @@ values-secrets.yaml
 values/
 kind-config.yaml
 Makefile
-Makefile.local
 scripts/
 environments/
 documentation/

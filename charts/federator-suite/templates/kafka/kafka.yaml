@@ -38,6 +38,7 @@ spec:
           # the comms between the broker pods and the Entity Operator should not go through the Istio mesh.
           # they use there own mtls for secure communication so no need and its not suppored in the Istio mesh.          
           labels:
+            federator-component: kafka-broker
             {{ if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.proxy) }}
             sidecar.istio.io/inject: "false"
             {{ end }}
@@ -75,6 +76,7 @@ spec:
           # the comms between the broker pods and the Entity Operator should not go through the Istio mesh.
           # they use there own mtls for secure communication so no need and its not suppored in the Istio mesh.          
           labels:
+            federator-component: kafka-entity-operator
             {{ if and .Values.serviceMesh.istio.enabled (default false .Values.serviceMesh.istio.proxy) }}
             sidecar.istio.io/inject: "false"
             {{ end }}

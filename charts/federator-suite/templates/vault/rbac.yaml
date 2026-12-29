@@ -16,7 +16,7 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "patch", "update"]
-  {{- if .Values.vault.devMode }}
+  {{- if eq (include "federator-suite.cloudProvider" .) "local" }}
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "create", "update", "patch"]

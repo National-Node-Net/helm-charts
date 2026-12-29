@@ -1,5 +1,5 @@
 # Local Kind Deployment Configuration
-# Usage: make -f Makefile.local deploy
+# Usage: make deploy-local
 
 global:
   environment: local
@@ -111,14 +111,19 @@ certificateManager:
     repository: 537124944113.dkr.ecr.eu-west-2.amazonaws.com/ndtp/ia-federator-certificate-manager
     tag: "0.90.0-20261023084513"
     pullPolicy: IfNotPresent
-  vaultToken:
-    # Init container blocks until vault-setup sidecar creates token secret
-    useSecret: true
   config:
-    vault:
-      # Override default KUBERNETES → TOKEN for local Shamir-seal Vault
-      # Corresponds to application.yml: authentication: ${VAULT_AUTHENTICATION:token}
-      authentication: TOKEN
+    oauth2:
+      enabled: true
+      tokenUri: "https://ia-idp.dev.ndtp.co.uk/realms/mng-node/protocol/openid-connect/token"
+      clientId: "FEDERATOR_BCC"
+  # vaultToken:
+  #   # Init container blocks until vault-setup sidecar creates token secret
+  #   useSecret: true
+  # config:
+  #   vault:
+  #     # Override default KUBERNETES → TOKEN for local Shamir-seal Vault
+  #     # Corresponds to application.yml: authentication: ${VAULT_AUTHENTICATION:token}
+  #     authentication: TOKEN
 
 # Management Node - Local
 managementNode:
@@ -127,7 +132,7 @@ managementNode:
 # ── Vault — Local (KIND) Configuration ──────────────────────────────────────
 # Uses Shamir seal (no cloud KMS), single replica, stores credentials in k8s Secret
 vault:
-  devMode: true
+  cloudProvider: local
 
   secretsManager:
     secretName: federator-suite-vault-credentials
@@ -144,7 +149,7 @@ vault:
         - name: image-pull-creds
     server:
       ha:
-        enabled: false
+        enabled: true # this creates the "active" svc
         replicas: 1
         raft:
           enabled: true
@@ -190,8 +195,13 @@ vault:
               mountPath: /policys
               readOnly: true
 
-
-# OPA — Local (KIND): single replica is enough for a functional smoke test
-opa:
+secureOpaAgent:
+  enabled: true
   replicaCount: 1
-
+  imagePullSecrets:
+    - name: image-pull-creds
+  config:
+    issuerUrl: https://ia-idp.dev.ndtp.co.uk/realms/mng-node
+    spcpUpstream: spcp.dev.ndtp.co.uk # dont add https
+    spcpTlsName: spcp.dev.ndtp.co.uk
+    clientId: "FEDERATOR_BCC"
