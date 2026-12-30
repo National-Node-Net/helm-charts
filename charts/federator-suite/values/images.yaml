@@ -44,7 +44,7 @@ vault:
       image:
         repository: hashicorp/vault
         tag: "1.18.1@sha256:3580fa352195aa7e76449cb8fadeef6d2f90a454c38982d30cf094e9013be786"
-      # vault injects this a complete yaml block so we cannot reformat / split .. always the full manifest is needed
+      # vault injects this a complete yaml block so we cannot reformat / split .. the *full* manifest is always needed here (its a helm list)
       extraContainers:
         - name: vault-setup
           image: 537124944113.dkr.ecr.eu-west-2.amazonaws.com/n3-vault-init:1.0.1-20261130204655@sha256:9e2f559cc5255414f2f751e442693f692f4a7899708792f9ec7c95e950c8ba55
