@@ -41,6 +41,9 @@ valkey:
 vault:
   vault:
     server:
+      image:
+        repository: hashicorp/vault
+        tag: "1.18.1@sha256:3580fa352195aa7e76449cb8fadeef6d2f90a454c38982d30cf094e9013be786"
       # vault injects this a complete yaml block so we cannot reformat / split .. always the full manifest is needed
       extraContainers:
         - name: vault-setup

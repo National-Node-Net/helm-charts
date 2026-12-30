@@ -47,9 +47,6 @@ vault:
         # GOOGLE_REGION: "europe-west2"
         # VAULT_GCPCKMS_SEAL_KEY_RING: "PLACEHOLDER_KEY_RING"
         # VAULT_GCPCKMS_SEAL_CRYPTO_KEY: "PLACEHOLDER_CRYPTO_KEY"        
-      image:
-        repository: hashicorp/vault
-        tag: "1.18.1"
       ha:
         enabled: true
         replicas: 3

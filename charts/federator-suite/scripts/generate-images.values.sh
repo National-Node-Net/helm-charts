@@ -84,6 +84,14 @@ generate_valkey_ui_image() {
     DIGEST="$digest" yq -i '.valkey.ui.image.digest = strenv(DIGEST)' "$rendered"
 }
 
+generate_vault_image() {
+    local tag digest
+
+    tag=$(yq -er '.vault.vault.server.image.tag' "$rendered")
+    digest=$(update_pinned_image_digest vault.vault.server.image)
+    TAG="${tag%%@*}@$digest" yq -i '.vault.vault.server.image.tag = strenv(TAG)' "$rendered"
+}
+
 generate_vault_setup_image() {
     local image registry_id region repository tag digest
 
@@ -108,6 +116,7 @@ generate_secureOpaAgent_image
 generate_kafka_image
 generate_valkey_image
 generate_valkey_ui_image
+generate_vault_image
 generate_vault_setup_image
 
 
