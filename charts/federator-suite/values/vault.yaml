@@ -8,8 +8,7 @@
 #   - vault.cloudProvider            → auto-derived from global.clusterType
 #                                       (eks→aws, aks→azure, gke→gcp)
 #                                       or set explicitly to override
-#   - vault.seal.*                              → Cloud-specific seal/unseal config
-#   - vault.serviceAccount.annotations          → Cloud-specific IAM annotations
+#   - vault.vault.server.serviceAccount.annotations → Cloud-specific IAM annotations
 #   - vault.secretsManager.secretName           → Terraform output for secret storage
 # ============================================================================
 
@@ -22,43 +21,6 @@ vault:
   # Set explicitly here ONLY to override the auto-detection.
   # Valid values: aws, azure, gcp, local (empty string = derive from clusterType)
   cloudProvider: ""
-
-  # ── HA Configuration ────────────────────────────────────────────────────────
-  ha:
-    replicas: 3
-
-  # ── Service Account ─────────────────────────────────────────────────────────
-  serviceAccount:
-    create: true
-    name: ""  # Defaults to <release>-vault-sa via helper
-    annotations: {}
-    # PLACEHOLDER: Set in environment override with cloud-specific IAM annotation
-    # AWS:   eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT_ID:role/..."
-    # Azure: azure.workload.identity/client-id: "CLIENT_ID"
-    # GCP:   iam.gke.io/gcp-service-account: "SA_NAME@PROJECT.iam.gserviceaccount.com"
-
-  # ── Seal / Auto-Unseal Configuration ────────────────────────────────────────
-  # Only the section matching vault.cloudProvider is used in the Raft config.
-  # seal:
-  #   # AWS KMS auto-unseal
-  #   aws:
-  #     region: eu-west-2
-  #     # PLACEHOLDER: Set from Terraform output: fed_vault_kms_key_id
-  #     kmsKeyId: "PLACEHOLDER_KMS_KEY_ID"
-
-  #   # Azure Key Vault auto-unseal
-  #   azure:
-  #     tenantId: "PLACEHOLDER_TENANT_ID"
-  #     # PLACEHOLDER: Set from Terraform output
-  #     vaultName: "PLACEHOLDER_KEYVAULT_NAME"
-  #     keyName: "PLACEHOLDER_KEY_NAME"
-
-  #   # GCP Cloud KMS auto-unseal
-  #   gcp:
-  #     project: "PLACEHOLDER_PROJECT"
-  #     region: "europe-west2"
-  #     keyRing: "PLACEHOLDER_KEY_RING"
-  #     cryptoKey: "PLACEHOLDER_CRYPTO_KEY"
 
   # ── Vault Server Configuration ──────────────────────────────────────────────
   # Passed through to the official HashiCorp Vault sub-chart (v0.29.1).
@@ -84,9 +46,7 @@ vault:
         # GOOGLE_PROJECT: "PLACEHOLDER_PROJECT"
         # GOOGLE_REGION: "europe-west2"
         # VAULT_GCPCKMS_SEAL_KEY_RING: "PLACEHOLDER_KEY_RING"
-        # VAULT_GCPCKMS_SEAL_CRYPTO_KEY: "PLACEHOLDER_CRYPTO_KEY"
-
-        
+        # VAULT_GCPCKMS_SEAL_CRYPTO_KEY: "PLACEHOLDER_CRYPTO_KEY"        
       image:
         repository: hashicorp/vault
         tag: "1.18.1"
@@ -166,8 +126,7 @@ vault:
     keyShares: 5
     keyThreshold: 3
 
-  # Creates the federator client/server Kubernetes Secrets from Vault via VSO.
-  # However you need to populate the Vault path manually after Vault is running.
-  # the default path is /apps/client-server
+  # Syncs certificate manager passwords, runtime certificates, and bundled Valkey
+  # credentials from Vault into Kubernetes Secrets via Vault Secrets Operator.
   staticSecrets:
-    enabled: false
+    enabled: true

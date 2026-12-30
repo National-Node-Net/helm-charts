@@ -75,7 +75,7 @@ data:
     # Management Node
     management.node.cache.ttl.seconds=60
     management.node.request.timeout=60
-    management.node.base.url={{ .Values.global.managementNode.baseUrl }}
+    management.node.base.url={{ .Values.federatorClient.config.managementNodeBaseUrl }}
 
     # Client TLS Configuration
     client.mtlsEnabled={{ .Values.federatorClient.config.mtlsEnabled | default true }}

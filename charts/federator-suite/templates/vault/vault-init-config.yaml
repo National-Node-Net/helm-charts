@@ -1,5 +1,5 @@
 {{- if .Values.vault.setup.enabled }}
-{{- $provider := include "federator-suite.cloudProvider" . }}
+{{- $provider := include "vault.cloudProvider" . }}
 {{- $env := .Values.vault.vault.server.extraEnvironmentVars | default dict }}
 apiVersion: v1
 kind: ConfigMap
@@ -29,5 +29,5 @@ data:
   VAULT_CONFIGS_PATH: "/policys"
   VAULT_KEY_SHARES: {{ .Values.vault.setup.keyShares | default 5 | quote }}
   VAULT_KEY_THRESHOLD: {{ .Values.vault.setup.keyThreshold | default 3 | quote }}
-  VAULT_REPLICAS: {{ .Values.vault.vault.server.ha.replicas | default (.Values.vault.ha.replicas | default 1) | quote }}
+  VAULT_REPLICAS: {{ .Values.vault.vault.server.ha.replicas | quote }}
 {{- end }}

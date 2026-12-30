@@ -3,7 +3,6 @@
 ---
 # Role allowing Vault to get/patch its own pod for service_registration "kubernetes" {}
 # Without this, vault logs: unable to set initial state: bad status code: 403
-# Note: vault sub-chart SA is <release>-vault, distinct from federator-suite-vault-sa
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -16,7 +15,7 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "patch", "update"]
-  {{- if eq (include "federator-suite.cloudProvider" .) "local" }}
+  {{- if eq (include "vault.cloudProvider" .) "local" }}
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "create", "update", "patch"]

@@ -59,8 +59,7 @@ certificateManager:
       # First segment is the KV mount name; remainder is the secret sub-path.
       # The init job provisions the mount named by the first path segment.
       secretPath: "node-net/client"
-      # authentication: TOKEN for Shamir/local (reads VAULT_TOKEN), KUBERNETES for cloud k8s auth
-      authentication: KUBERNETES
+      # Vault role for the certificate manager's Kubernetes service account.
       authRole: certificate-manager-role
       pkiMount: pki-client
 
@@ -145,15 +144,6 @@ certificateManager:
       springSecurity: DEBUG
       application: DEBUG
       resilience4j: DEBUG
-
-  # ── Vault Token (TOKEN auth mode only) ──────────────────────────────────────
-  # Used when config.vault.authentication=TOKEN (local/dev without k8s auth).
-  # The init container blocks startup until the secret exists, preventing
-  # Spring Cloud Vault failing with "spring.cloud.vault.token is empty".
-  vaultToken:
-    # Set true when using TOKEN auth — injects VAULT_TOKEN from a pre-existing k8s Secret
-    useSecret: false
-    # In local mode, this secret is created by the vault-setup sidecar on vault-0
 
   # ── Scheduling ──────────────────────────────────────────────────────────────
   nodeSelector: {}

@@ -10,12 +10,6 @@ global:
   # Namespace management
   createNamespace: false  # Set to true if you want Helm to manage the namespace
   
-  # Management node connectivity
-  managementNode:
-    baseUrl: "https://ia-management-node.dev.ndtp.co.uk:443"
-    cacheTtlSeconds: 60
-    requestTimeout: 60
-
   # Image pull policy
   imagePullPolicy: IfNotPresent
   

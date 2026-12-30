@@ -20,7 +20,7 @@ unset HELM_KUBECONTEXT HELM_KUBEAPISERVER
 # Kind lifecycle commands use the temporary path for their kubeconfig updates.
 if [[ "$1" != kind ]]; then
   kind get kubeconfig --name "$cluster" > "$KUBECONFIG"
-  test -s "$KUBECONFIG"
+  [[ -s "$KUBECONFIG" ]]
 fi
 
 "$@"

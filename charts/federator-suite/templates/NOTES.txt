@@ -93,8 +93,10 @@ View Logs:
 CONFIGURATION
 --------------------------------------------------------------------------------
 
-Management Node:
-  {{ .Values.global.managementNode.baseUrl }}
+Management Node URLs
+  Server                 {{ .Values.federatorServer.config.managementNodeBaseUrl }}
+  Client                 {{ .Values.federatorClient.config.managementNodeBaseUrl }}
+  Certificate Manager    {{ .Values.certificateManager.config.managementNode.baseUrl }}
 
 Kafka Bootstrap Servers:
   {{ include "kafka.bootstrapServers" . }}
@@ -114,11 +116,11 @@ Security Protocol:
   {{- end }}
 
 Vault:
-  Address: {{ include "federator-suite.vault.addr" . }}
-  HA Mode: {{ .Values.vault.ha.replicas }} replicas (Raft)
+  Address: {{ include "vault.addr" . }}
+  HA Mode: {{ .Values.vault.vault.server.ha.replicas }} replicas (Raft)
   KV v2:   secret/
   UI:      Enabled (port-forward to 8200)
-  Cloud:   {{ include "federator-suite.cloudProvider" . | upper }}
+  Cloud:   {{ include "vault.cloudProvider" . | upper }}
   {{- if .Values.vault.setup.enabled }}
   Setup:    Enabled (vault-setup sidecar on vault-0)
   {{- end }}

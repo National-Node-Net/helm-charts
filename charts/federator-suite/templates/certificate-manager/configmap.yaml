@@ -44,7 +44,7 @@ data:
   # Root application log level.
   LOGGING_LEVEL_ROOT: {{ .Values.certificateManager.config.logLevel | default "INFO" | quote }}
   # Management Node base URL.
-  MANAGEMENT_NODE_BASE_URL: {{ .Values.certificateManager.config.managementNode.baseUrl | default .Values.global.managementNode.baseUrl | quote }}
+  MANAGEMENT_NODE_BASE_URL: {{ .Values.certificateManager.config.managementNode.baseUrl | quote }}
   # Management Node request timeout.
   MANAGEMENT_NODE_REQUEST_TIMEOUT: {{ .Values.certificateManager.config.managementNode.requestTimeout | default 60 | int | quote }}
   # Bootstrap mTLS keystore mounted into the certificate-manager pod.
@@ -62,9 +62,9 @@ data:
   # Disable the Spring web server.
   SPRING_MAIN_WEB_APPLICATION_TYPE: "none"
   # Vault API address.
-  VAULT_ADDR: {{ include "federator-suite.vault.addr" . | quote }}
+  VAULT_ADDR: {{ include "vault.addr" . | quote }}
   # Vault authentication method.
-  VAULT_AUTHENTICATION: {{ .Values.certificateManager.config.vault.authentication | default "KUBERNETES" | upper | quote }}
+  VAULT_AUTHENTICATION: "KUBERNETES"
   # Vault Kubernetes auth role.
   VAULT_AUTH_ROLE: {{ .Values.certificateManager.config.vault.authRole | default "certificate-manager" | quote }}
   # Vault KV v2 mount.
@@ -72,5 +72,5 @@ data:
   # Vault secret source path.
   VAULT_SECRET_PATH: {{ .Values.certificateManager.config.vault.secretPath | default "node-net/client" | quote }}
   # Vault API address.
-  VAULT_URI: {{ include "federator-suite.vault.addr" . | quote }}
+  VAULT_URI: {{ include "vault.addr" . | quote }}
 {{- end }}

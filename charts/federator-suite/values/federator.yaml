@@ -93,6 +93,8 @@ federatorServer:
     jobsDashboardEnabled: true
     jobsDefaultAllowConcurrentExecution: false
     
+    managementNodeBaseUrl: "https://ia-management-node.dev.ndtp.co.uk:443"
+
     # File streaming
     fileStreamChunkSize: 1000
     
@@ -283,6 +285,8 @@ federatorClient:
     kafkaKeySerializer: org.apache.kafka.common.serialization.BytesSerializer
     kafkaValueSerializer: org.apache.kafka.common.serialization.BytesSerializer
     
+    managementNodeBaseUrl: "https://ia-management-node.dev.ndtp.co.uk:443"
+
     # Redis/Valkey configuration
     redisPrefix: "federator-client"  # Override per org
     
