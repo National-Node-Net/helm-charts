@@ -78,56 +78,6 @@ sidecar.istio.io/inject: "false"
 {{- end }}
 {{- end }}
 
-{{/* ======================================================================
-     Vault Helpers
-     ====================================================================== */}}
-
-{{/*
-Cloud provider — derived from global.clusterType or explicit vault.cloudProvider.
-Mapping: eks → aws, aks → azure, gke → gcp.
-Explicit vault.cloudProvider always wins if set.
-Returns empty string when vault.devMode is true (local/KIND deployment).
-*/}}
-{{- define "federator-suite.cloudProvider" -}}
-{{- if .Values.vault.devMode -}}
-{{- /* devMode: no cloud provider needed */ -}}
-{{- else if .Values.vault.cloudProvider }}
-{{- .Values.vault.cloudProvider }}
-{{- else }}
-{{- $ct := .Values.global.clusterType | default "" }}
-{{- if eq $ct "eks" }}aws
-{{- else if eq $ct "aks" }}azure
-{{- else if eq $ct "gke" }}gcp
-{{- else }}
-{{- fail (printf "ERROR: Cannot determine cloud provider from global.clusterType '%s' — expected: eks, aks, or gke. Set vault.cloudProvider explicitly or enable vault.devMode for local deployment." $ct) }}
-{{- end }}
-{{- end }}
-{{- end }}
-
-{{/*
-Vault internal address
-Returns the HTTP address of the Vault leader within the cluster.
-*/}}
-{{- define "federator-suite.vault.addr" -}}
-{{- $replicas := .Values.vault.ha.replicas | default 1 | int }}
-{{- if gt $replicas 1 }}
-{{- printf "http://%s-vault-active.%s.svc.cluster.local:8200" .Release.Name .Release.Namespace }}
-{{- else }}
-{{- printf "http://%s-vault.%s.svc.cluster.local:8200" .Release.Name .Release.Namespace }}
-{{- end }}
-{{- end }}
-
-{{/*
-Vault service account name
-*/}}
-{{- define "federator-suite.vault.serviceAccountName" -}}
-{{- if .Values.vault.serviceAccount.name }}
-{{- .Values.vault.serviceAccount.name }}
-{{- else }}
-{{- printf "%s-vault-sa" .Release.Name }}
-{{- end }}
-{{- end }}
-
 {{- define "federator-suite.image" -}}
 {{ .repository }}:{{ .tag }}{{ with .digest }}@{{ . }}{{ end }}
 {{- end -}}

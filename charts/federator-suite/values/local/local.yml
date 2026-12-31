@@ -1,5 +1,5 @@
 # Local Kind Deployment Configuration
-# Usage: make -f Makefile.local deploy
+# Usage: make deploy-local
 
 global:
   environment: local
@@ -69,7 +69,7 @@ federatorServer:
     nodePort: 30080  # Access via localhost:8080
   config:
     serverPort: 8080
-
+    managementNodeBaseUrl: "https://ia-management-node.dev.ndtp.co.uk:443"
 
 # Federator Client - Local Configuration
 federatorClient:
@@ -96,6 +96,7 @@ federatorClient:
     nodePort: 30081  # Access via localhost:8081
   config:
     serverPort: 8081
+    managementNodeBaseUrl: "https://ia-management-node.dev.ndtp.co.uk:443"
 
 # Enable UIs for local development
 # Istio disabled for local
@@ -111,32 +112,22 @@ certificateManager:
     repository: 537124944113.dkr.ecr.eu-west-2.amazonaws.com/ndtp/ia-federator-certificate-manager
     tag: "0.90.0-20261023084513"
     pullPolicy: IfNotPresent
-  vaultToken:
-    # Init container blocks until vault-setup sidecar creates token secret
-    useSecret: true
   config:
-    vault:
-      # Override default KUBERNETES → TOKEN for local Shamir-seal Vault
-      # Corresponds to application.yml: authentication: ${VAULT_AUTHENTICATION:token}
-      authentication: TOKEN
+    oauth2:
+      enabled: true
+      tokenUri: "https://ia-idp.dev.ndtp.co.uk/realms/mng-node/protocol/openid-connect/token"
+      clientId: "FEDERATOR_BCC"
+    managementNode:
+      baseUrl: "https://ia-management-node.dev.ndtp.co.uk:443"
 
-# Management Node - Local
-managementNode:
-  baseUrl: "http://localhost:8082"  # Adjust if management node is also local
 
 # ── Vault — Local (KIND) Configuration ──────────────────────────────────────
 # Uses Shamir seal (no cloud KMS), single replica, stores credentials in k8s Secret
 vault:
-  devMode: true
+  cloudProvider: local
 
   secretsManager:
     secretName: federator-suite-vault-credentials
-
-  staticSecrets:
-    enabled: true
-
-  ha:
-    replicas: 1
 
   vault:
     global:
@@ -144,7 +135,7 @@ vault:
         - name: image-pull-creds
     server:
       ha:
-        enabled: false
+        enabled: true # this creates the "active" svc
         replicas: 1
         raft:
           enabled: true
@@ -190,8 +181,13 @@ vault:
               mountPath: /policys
               readOnly: true
 
-
-# OPA — Local (KIND): single replica is enough for a functional smoke test
-opa:
+secureOpaAgent:
+  enabled: true
   replicaCount: 1
-
+  imagePullSecrets:
+    - name: image-pull-creds
+  config:
+    issuerUrl: https://ia-idp.dev.ndtp.co.uk/realms/mng-node
+    spcpUpstream: spcp.dev.ndtp.co.uk # dont add https
+    spcpTlsName: spcp.dev.ndtp.co.uk
+    clientId: "FEDERATOR_BCC"

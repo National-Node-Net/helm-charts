@@ -72,57 +72,31 @@ Local Access (Kind Cluster):
     http://localhost:{{ .Values.valkey.ui.service.nodePort | default 30091 }}
 {{- end }}
 
-{{- else }}
-
-Port Forwarding:
-
-  Start all port forwards:
-{{- if eq .Values.global.environment "dev" }}
-    make port-forward-all ENV=dev NAMESPACE={{ .Release.Namespace }}
-{{- else if eq .Values.global.environment "prod" }}
-    make port-forward-all ENV=prod NAMESPACE={{ .Release.Namespace }}
-{{- else }}
-    make port-forward-all NAMESPACE={{ .Release.Namespace }}
-{{- end }}
-
-  This will make available:
-    - Client JobRunr Dashboard:  http://localhost:8085
-    - Kafka UI:                  http://localhost:8088
-    - Valkey UI:                 http://localhost:5540
-    - Vault UI:                  http://localhost:8200
-
-  Check status:
-    make port-forward-status
-
-  Stop all:
-    make stop-port-forwards
-
 {{- end }}
 
 --------------------------------------------------------------------------------
 VERIFICATION COMMANDS
 --------------------------------------------------------------------------------
 
+{{- if eq .Values.global.environment "local" }}
+
 Health Check:
-{{- if eq .Values.global.environment "dev" }}
-  make healthcheck ENV=dev NAMESPACE={{ .Release.Namespace }}
-{{- else if eq .Values.global.environment "prod" }}
-  make healthcheck ENV=prod NAMESPACE={{ .Release.Namespace }}
-{{- else }}
   make healthcheck NAMESPACE={{ .Release.Namespace }}
-{{- end }}
+{{- else }}
 
 View Logs:
-  make logs-server       # Server logs
-  make logs-client       # Client logs
-  make logs              # All pods (last 50 lines)
+  kubectl logs -l app=federator-server -n {{ .Release.Namespace }} --tail=50
+  kubectl logs -l app=federator-client -n {{ .Release.Namespace }} --tail=50
+{{- end }}
 
 --------------------------------------------------------------------------------
 CONFIGURATION
 --------------------------------------------------------------------------------
 
-Management Node:
-  {{ .Values.global.managementNode.baseUrl }}
+Management Node URLs
+  Server                 {{ .Values.federatorServer.config.managementNodeBaseUrl }}
+  Client                 {{ .Values.federatorClient.config.managementNodeBaseUrl }}
+  Certificate Manager    {{ .Values.certificateManager.config.managementNode.baseUrl }}
 
 Kafka Bootstrap Servers:
   {{ include "kafka.bootstrapServers" . }}
@@ -142,11 +116,11 @@ Security Protocol:
   {{- end }}
 
 Vault:
-  Address: {{ include "federator-suite.vault.addr" . }}
-  HA Mode: {{ .Values.vault.ha.replicas }} replicas (Raft)
+  Address: {{ include "vault.addr" . }}
+  HA Mode: {{ .Values.vault.vault.server.ha.replicas }} replicas (Raft)
   KV v2:   secret/
   UI:      Enabled (port-forward to 8200)
-  Cloud:   {{ include "federator-suite.cloudProvider" . | upper }}
+  Cloud:   {{ include "vault.cloudProvider" . | upper }}
   {{- if .Values.vault.setup.enabled }}
   Setup:    Enabled (vault-setup sidecar on vault-0)
   {{- end }}
@@ -161,6 +135,18 @@ Certificate Manager:
 NEXT STEPS
 --------------------------------------------------------------------------------
 
+{{- if eq .Values.global.environment "local" }}
+
+1. Verify all pods are running:
+   make status NAMESPACE={{ .Release.Namespace }}
+
+2. Access the UIs:
+   - Kafka UI:  http://localhost:8088
+   - Valkey UI: http://localhost:5540
+   - Client Jobs: http://localhost:8085
+
+{{- else }}
+
 1. Verify all pods are running:
    kubectl get pods -n {{ .Release.Namespace }}
 
@@ -170,21 +156,21 @@ NEXT STEPS
 3. View application logs:
    kubectl logs -l app=federator-server -n {{ .Release.Namespace }} --tail=50
 
-{{- if eq .Values.global.environment "local" }}
-
-4. Access the UIs:
-   - Kafka UI:  http://localhost:8088
-   - Valkey UI: http://localhost:5540
-   - Client Jobs: http://localhost:8085
-
 {{- end }}
 
-5. For troubleshooting, see:
-   README.md in the chart directory
+For troubleshooting, see README.md in the chart directory.
 
 --------------------------------------------------------------------------------
 USEFUL COMMANDS
 --------------------------------------------------------------------------------
+
+{{- if eq .Values.global.environment "local" }}
+
+make upgrade RELEASE_NAME={{ .Release.Name }} NAMESPACE={{ .Release.Namespace }}
+make uninstall RELEASE_NAME={{ .Release.Name }} NAMESPACE={{ .Release.Namespace }}
+make port-forward-all RELEASE_NAME={{ .Release.Name }} NAMESPACE={{ .Release.Namespace }}
+
+{{- else }}
 
 # Upgrade release
 helm upgrade {{ .Release.Name }} . -n {{ .Release.Namespace }} \\
@@ -196,12 +182,8 @@ helm upgrade {{ .Release.Name }} . -n {{ .Release.Namespace }} \\
   -f values/secure-opa-agent.yaml \\
   -f values/federator.yaml \\
   -f values/istio.yaml \\
-{{- if eq .Values.global.environment "local" }}
-  -f values/local/local.yml
-{{- else }}
   -f /path/to/values.yaml \\
   -f /path/to/secrets.yaml
-{{- end }}
 
 # Uninstall release
 helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
@@ -215,10 +197,7 @@ helm history {{ .Release.Name }} -n {{ .Release.Namespace }}
 # Rollback to previous version
 helm rollback {{ .Release.Name }} -n {{ .Release.Namespace }}
 
-# Vault operations
-make status                      # All pods, services, PVCs, jobs
-make healthcheck                 # Pod readiness + error scan
-make port-forward-all            # Forward all UIs (8085, 8088, 5540, 8200)
+{{- end }}
 
 ================================================================================
   For more information, see README.md in this chart directory

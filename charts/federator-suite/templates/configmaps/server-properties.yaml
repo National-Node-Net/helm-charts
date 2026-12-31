@@ -103,7 +103,7 @@ data:
     # Management Node
     management.node.cache.ttl.seconds=60
     management.node.request.timeout=60
-    management.node.base.url={{ .Values.global.managementNode.baseUrl }}
+    management.node.base.url={{ .Values.federatorServer.config.managementNodeBaseUrl }}
   
     # File Storage Configuration
     file.stream.chunk.size={{ .Values.federatorServer.config.fileStreamChunkSize | default 1000 }}

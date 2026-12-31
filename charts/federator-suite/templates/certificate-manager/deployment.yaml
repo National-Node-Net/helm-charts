@@ -36,26 +36,6 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.certificateManager.podSecurityContext | nindent 8 }}
-      {{- if .Values.certificateManager.vaultToken.useSecret }}
-      initContainers:
-      - name: wait-for-vault-token
-        image: bitnami/kubectl:latest
-        imagePullPolicy: {{ .Values.certificateManager.image.pullPolicy | default "IfNotPresent" }}
-        # Block until the vault-token secret exists — prevents Spring Cloud Vault failing
-        # at startup with "spring.cloud.vault.token is empty". In local mode, the
-        # vault-setup sidecar creates this secret after first-time Vault init.
-        command:
-        - /bin/sh
-        - -c
-        - |
-          SECRET={{ include "certificateManager.name" . }}-vault-token
-          echo "Waiting for secret $SECRET to exist..."
-          until kubectl get secret "$SECRET" -n {{ .Release.Namespace }} > /dev/null 2>&1; do
-            echo "  secret not found yet, retrying in 5s..."
-            sleep 5
-          done
-          echo "  Secret $SECRET exists, starting cert-manager"
-      {{- end }}
       containers:
       - name: certificate-manager
         image: {{ include "federator-suite.image" .Values.certificateManager.image | quote }}
@@ -76,15 +56,6 @@ spec:
               key: truststore_password
         - name: MTLS_KEYSTORE_TYPE
           value: PKCS12
-        {{- if .Values.certificateManager.vaultToken.useSecret }}
-        # TOKEN auth: inject vault token from k8s Secret (created by vault-setup sidecar in local mode)
-        # Init container above guarantees this secret exists before this container starts.
-        - name: VAULT_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: {{ include "certificateManager.name" . }}-vault-token
-              key: vault-token
-        {{- end }}
         livenessProbe:
           exec:
             command:

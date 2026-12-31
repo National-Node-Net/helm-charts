@@ -38,7 +38,7 @@ update_pinned_image_digest() {
 
     repository=$(yq -er ".$1.repository" "$rendered") || return 1
     tag=$(yq -er ".$1.tag" "$rendered") || return 1
-    crane digest "$repository:$tag"
+    crane digest "$repository:${tag%%@*}"
 }
 
 
@@ -70,10 +70,11 @@ generate_kafka_image() {
 }
 
 generate_valkey_image() {
-    local digest
+    local tag digest
 
-    digest=$(update_pinned_image_digest valkey.image)
-    DIGEST="$digest" yq -i '.valkey.image.digest = strenv(DIGEST)' "$rendered"
+    tag=$(yq -er '.valkey.valkey.image.tag' "$rendered")
+    digest=$(update_pinned_image_digest valkey.valkey.image)
+    TAG="${tag%%@*}@$digest" yq -i '.valkey.valkey.image.tag = strenv(TAG)' "$rendered"
 }
 
 generate_valkey_ui_image() {
@@ -81,6 +82,14 @@ generate_valkey_ui_image() {
 
     digest=$(update_pinned_image_digest valkey.ui.image)
     DIGEST="$digest" yq -i '.valkey.ui.image.digest = strenv(DIGEST)' "$rendered"
+}
+
+generate_vault_image() {
+    local tag digest
+
+    tag=$(yq -er '.vault.vault.server.image.tag' "$rendered")
+    digest=$(update_pinned_image_digest vault.vault.server.image)
+    TAG="${tag%%@*}@$digest" yq -i '.vault.vault.server.image.tag = strenv(TAG)' "$rendered"
 }
 
 generate_vault_setup_image() {
@@ -107,6 +116,7 @@ generate_secureOpaAgent_image
 generate_kafka_image
 generate_valkey_image
 generate_valkey_ui_image
+generate_vault_image
 generate_vault_setup_image
 
 
